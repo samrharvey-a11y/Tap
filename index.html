@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14161c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex, nofollow">
+<title>Duo</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{
+  --bg:#14161c; --panel:#1d2029; --panel2:#262a36; --line:#323748;
+  --text:#eef0f6; --muted:#9aa1b5; --accent:#4f8cff; --accent2:#3a6fd8;
+  --good:#2fbf71; --bad:#e5484d; --warn:#f5a524;
+  --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{touch-action:manipulation;cursor:pointer}
+[hidden]{display:none!important}
+.screen{min-height:100dvh;display:flex;flex-direction:column}
+.center{justify-content:center;align-items:center;padding:24px}
+.box{width:100%;max-width:380px}
+h1{font-size:28px;margin:0 0 6px}
+h2{font-size:19px;margin:0 0 12px}
+p{margin:0 0 12px}
+.sub{color:var(--muted);font-size:14px}
+label{display:block;font-size:14px;color:var(--muted);margin:12px 0 0}
+input[type=text],input[type=password],input[type=number],textarea,select{
+  display:block;width:100%;margin-top:6px;padding:12px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel2);color:var(--text);outline:none}
+input:focus,textarea:focus,select:focus{border-color:var(--accent)}
+textarea{resize:vertical}
+.check{display:flex;align-items:center;gap:10px;color:var(--text);font-size:16px;margin-top:14px}
+.check input{width:20px;height:20px;accent-color:var(--accent)}
+.primary,.ghost,.danger,.good,.bad{display:block;width:100%;padding:13px;border-radius:12px;border:0;
+  font-weight:600;margin-top:14px}
+.primary{background:var(--accent);color:#fff}
+.primary:active{background:var(--accent2)}
+.ghost{background:var(--panel2);border:1px solid var(--line)}
+.danger{background:transparent;border:1px solid var(--bad);color:var(--bad)}
+.good{background:var(--good);color:#06210f}
+.bad{background:var(--bad);color:#fff}
+button:disabled{opacity:.45}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;padding:12px 0;margin-top:8px}
+.err{color:var(--bad);font-size:14px;margin-top:10px;min-height:1em}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
+
+/* main layout */
+#main{height:100dvh;min-height:0}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.who{display:flex;align-items:center;gap:10px;min-width:0}
+#partner{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#status{font-size:13px}
+.dot{width:11px;height:11px;border-radius:50%;background:var(--muted);flex:none}
+.dot.on{background:var(--good);box-shadow:0 0 0 3px rgba(47,191,113,.2)}
+.dot.wait{background:var(--warn)}
+.dot.off{background:var(--bad)}
+.icon{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+#views{flex:1;min-height:0;position:relative}
+.view{position:absolute;inset:0;overflow-y:auto;padding:14px}
+#v-chat{display:flex;flex-direction:column;padding:0}
+#msgs{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:6px}
+.msg{display:flex;flex-direction:column;max-width:82%}
+.msg.me{align-self:flex-end;align-items:flex-end}
+.msg.them{align-self:flex-start;align-items:flex-start}
+.bubble{padding:9px 12px;border-radius:16px;background:var(--panel2);white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
+.me .bubble{background:var(--accent);color:#fff}
+.bubble.img{padding:4px;background:var(--panel2)!important}
+.bubble.img img{display:block;max-width:100%;max-height:300px;border-radius:12px;
+  -webkit-touch-callout:none;user-select:none}
+.bubble.gone{font-style:italic;color:var(--muted);background:transparent!important;border:1px dashed var(--line)}
+.meta{font-size:11px;color:var(--muted);margin:2px 4px;display:flex;gap:8px;align-items:center}
+.meta button{background:none;border:0;color:var(--bad);font-size:12px;padding:0;text-decoration:underline}
+.empty{color:var(--muted);text-align:center;margin:auto;padding:30px;font-size:14px}
+#chatForm{display:flex;gap:8px;padding:10px;padding-bottom:calc(10px);border-top:1px solid var(--line);background:var(--panel)}
+#chatForm input{margin:0;flex:1}
+#chatForm button{border:0;border-radius:10px;padding:0 14px;background:var(--accent);color:#fff;font-weight:600}
+#chatForm #imgBtn{background:var(--panel2);border:1px solid var(--line);font-size:18px}
+nav{display:flex;background:var(--panel);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:12px 4px;color:var(--muted);font-size:14px;font-weight:600;position:relative}
+nav button.active{color:var(--text)}
+nav button.active::after{content:"";position:absolute;left:25%;right:25%;top:0;height:3px;border-radius:0 0 3px 3px;background:var(--accent)}
+.badge{display:inline-block;min-width:8px;height:8px;border-radius:50%;background:var(--bad);margin-left:5px;vertical-align:middle}
+
+/* challenge */
+.bpmRow{display:flex;align-items:center;gap:8px;margin-top:8px}
+.bpmRow input{width:90px;text-align:center;font-size:20px;font-weight:700;margin:0;flex:none}
+.bpmRow button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-size:22px}
+input[type=range]{width:100%;margin-top:12px;accent-color:var(--accent)}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:10px 0;font-size:15px}
+.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.task{font-size:20px;font-weight:700;text-align:center;white-space:pre-wrap;overflow-wrap:anywhere}
+.timer{font-size:min(26vw,120px);font-weight:800;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-2px;margin:10px 0 0;line-height:1.05}
+.timer.soon{color:var(--warn)}
+.centerTxt{text-align:center}
+.rs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rs div{background:var(--panel2);border-radius:10px;padding:10px;font-size:14px;overflow-wrap:anywhere}
+.rs b{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:3px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.btns button{margin-top:8px}
+.notice{background:var(--panel2);border-left:4px solid var(--accent);padding:12px;border-radius:10px;margin-bottom:14px;font-size:15px}
+.notice.n-good{border-color:var(--good)}.notice.n-bad{border-color:var(--bad)}
+.pill{display:inline-block;font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;background:var(--panel2)}
+.pill.p-good{background:rgba(47,191,113,.18);color:var(--good)}
+.pill.p-bad{background:rgba(229,72,77,.18);color:var(--bad)}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.score div{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;text-align:center}
+.score b{display:block;font-size:30px}
+.hist{border-bottom:1px solid var(--line);padding:12px 0}
+.hist:last-child{border:0}
+.code{font-size:34px;font-weight:800;letter-spacing:6px;text-align:center;padding:14px;background:var(--panel2);border-radius:12px;margin:10px 0;user-select:all}
+
+#viewer{position:fixed;inset:0;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;z-index:50}
+#viewer img{max-width:100%;max-height:100%;-webkit-touch-callout:none;user-select:none}
+#toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);
+  background:#000;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:90%;text-align:center;
+  opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+
+<!-- Create password (first run) -->
+<div id="s-create" class="screen center" hidden>
+  <div class="box">
+    <h1>Duo</h1>
+    <p class="sub">Set a password for this phone. It locks the app and encrypts everything saved on this phone. There's no way to recover it, so don't forget it.</p>
+    <label>Password<input type="password" id="cp1" autocomplete="new-password"></label>
+    <label>Type it again<input type="password" id="cp2" autocomplete="new-password"></label>
+    <button class="primary" id="cpBtn">Set password</button>
+    <div class="err" id="cpErr"></div>
+  </div>
+</div>
+
+<!-- Unlock -->
+<div id="s-unlock" class="screen center" hidden>
+  <div class="box">
+    <h1>Duo</h1>
+    <p class="sub">Enter your password to unlock.</p>
+    <label>Password<input type="password" id="ulPw" autocomplete="current-password"></label>
+    <button class="primary" id="ulBtn">Unlock</button>
+    <div class="err" id="ulErr"></div>
+    <button class="link" id="resetBtn">Forgotten it? Reset the app</button>
+  </div>
+</div>
+
+<!-- Pairing setup -->
+<div id="s-setup" class="screen center" hidden>
+  <div class="box">
+    <h1>Pair up</h1>
+    <p class="sub">Agree a secret phrase with the other person face to face (four or more random words is best). You both type the same phrase. It encrypts everything you send and is never sent anywhere.</p>
+    <label>Your name<input type="text" id="suName" maxlength="24" autocomplete="off"></label>
+    <label>Shared secret phrase<input type="password" id="suPhrase" autocomplete="off"></label>
+    <label class="check"><input type="checkbox" id="suShow"> Show phrase</label>
+    <button class="primary" id="suCreate">Create a pairing code</button>
+    <div class="row" style="align-items:flex-end;gap:8px">
+      <label style="flex:2">…or enter their code<input type="text" id="suCode" maxlength="6" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px"></label>
+      <button class="ghost" id="suJoin" style="flex:1">Join</button>
+    </div>
+    <div class="err" id="suErr"></div>
+  </div>
+</div>
+
+<!-- Main app -->
+<div id="main" class="screen" hidden>
+  <header>
+    <div class="who"><span id="dot" class="dot"></span>
+      <div style="min-width:0"><div id="partner">Partner</div><div id="status" class="sub">Starting…</div></div>
+    </div>
+    <button class="icon" id="lockBtn" aria-label="Lock">🔒</button>
+  </header>
+  <div id="views">
+    <section id="v-chat" class="view">
+      <div id="msgs"></div>
+      <form id="chatForm" autocomplete="off">
+        <button type="button" id="imgBtn" aria-label="Send image">📷</button>
+        <input id="chatIn" type="text" placeholder="Message" enterkeyhint="send">
+        <button type="submit">Send</button>
+      </form>
+      <input type="file" id="imgFile" accept="image/*" hidden>
+    </section>
+    <section id="v-challenge" class="view" hidden><div id="chBox"></div></section>
+    <section id="v-history" class="view" hidden><div id="histBox"></div></section>
+    <section id="v-settings" class="view" hidden><div id="setBox"></div></section>
+  </div>
+  <nav>
+    <button data-tab="chat" class="active">Chat<span id="chatBadge" class="badge" hidden></span></button>
+    <button data-tab="challenge">Challenge<span id="chBadge" class="badge" hidden></span></button>
+    <button data-tab="history">History</button>
+    <button data-tab="settings">Settings</button>
+  </nav>
+</div>
+
+<div id="viewer" hidden><img alt=""></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+/* ================= constants & helpers ================= */
+const $ = s => document.querySelector(s);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const VAULT = 'duo_vault_v1';
+const IMG_LIFE = 2 * 60 * 60 * 1000;      // images delete after 2 hours
+const LOCK_AFTER = 5 * 60 * 1000;          // auto-lock after 5 min in background
+const CHUNK = 12000;                       // max chars per data-channel message
+const BPM_MIN = 10, BPM_MAX = 200;
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => b.toString(16).padStart(2,'0')).join('');
+const other = r => r === 'a' ? 'b' : 'a';
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+function fmtDur(ms){
+  ms = Math.max(0, ms); const t = Math.ceil(ms / 1000);
+  const h = Math.floor(t/3600), m = Math.floor(t%3600/60), s = t%60;
+  return h ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+}
+function fmtTime(t){ return new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}); }
+function fmtDate(t){ return new Date(t).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }
+let toastT;
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),2600); }
+
+/* ================= crypto ================= */
+function b64(buf){ const b=new Uint8Array(buf); let s=''; for(let i=0;i<b.length;i+=0x8000) s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000)); return btoa(s); }
+function unb64(s){ const bin=atob(s); const b=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) b[i]=bin.charCodeAt(i); return b; }
+async function deriveKey(secret, salt, iterations){
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2', salt, iterations, hash:'SHA-256'}, base, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']);
+}
+async function seal(key, str){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, enc.encode(str));
+  return {iv:b64(iv), d:b64(ct)};
+}
+async function unseal(key, o){
+  const pt = await crypto.subtle.decrypt({name:'AES-GCM', iv:unb64(o.iv)}, key, unb64(o.d));
+  return dec.decode(pt);
+}
+
+/* ================= local encrypted vault ================= */
+let vaultKey = null, store = null;
+function newGame(){ return {v:0, turn:'a', challenge:null, history:[], last:null, notice:null}; }
+function defaultStore(){ return {name:'', phrase:'', code:'', role:'', partnerName:'', messages:[], outbox:[], game:newGame(), presets:[], muted:false}; }
+async function createVault(pw){
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  vaultKey = await deriveKey(pw, salt, 250000);
+  localStorage.setItem(VAULT+'_salt', b64(salt));
+  store = defaultStore();
+  await saveNow();
+}
+async function unlockVault(pw){
+  const salt = unb64(localStorage.getItem(VAULT+'_salt'));
+  const key = await deriveKey(pw, salt, 250000);
+  const s = await unseal(key, JSON.parse(localStorage.getItem(VAULT)));  // throws if wrong password
+  vaultKey = key;
+  store = Object.assign(defaultStore(), JSON.parse(s));
+}
+let saveTimer = null;
+function save(){ clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 300); }
+async function saveNow(){
+  if(!vaultKey || !store) return;
+  try{ localStorage.setItem(VAULT, JSON.stringify(await seal(vaultKey, JSON.stringify(store)))); }
+  catch(e){ toast('Phone storage is full. Delete some images.'); }
+}
+function wipeEverything(){ localStorage.removeItem(VAULT); localStorage.removeItem(VAULT+'_salt'); location.reload(); }
+
+/* ================= screens ================= */
+function show(id){ for(const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
+
+$('#cpBtn').onclick = async () => {
+  ensureAudio();
+  const a=$('#cp1').value, b=$('#cp2').value;
+  if(a.length < 4) return $('#cpErr').textContent = 'Use at least 4 characters.';
+  if(a !== b) return $('#cpErr').textContent = "The passwords don't match.";
+  $('#cpBtn').disabled = true; $('#cpBtn').textContent = 'Setting up…';
+  await createVault(a); afterUnlock();
+};
+async function doUnlock(){
+  ensureAudio();
+  $('#ulBtn').disabled = true; $('#ulErr').textContent = '';
+  try{ await unlockVault($('#ulPw').value); afterUnlock(); }
+  catch(e){ $('#ulErr').textContent = 'Wrong password.'; $('#ulBtn').disabled = false; }
+}
+$('#ulBtn').onclick = doUnlock;
+$('#ulPw').addEventListener('keydown', e => { if(e.key === 'Enter') doUnlock(); });
+$('#resetBtn').onclick = () => { if(confirm('This deletes everything on this phone (messages, images, history and pairing). Continue?')) wipeEverything(); };
+
+function afterUnlock(){
+  $('#ulPw').value = ''; $('#cp1').value = ''; $('#cp2').value = '';
+  sweepImages();
+  if(!store.code) { $('#suName').value = store.name || ''; show('s-setup'); }
+  else startMain();
+}
+
+/* pairing setup */
+$('#suShow').onchange = e => $('#suPhrase').type = e.target.checked ? 'text' : 'password';
+function setupCheck(){
+  const name = $('#suName').value.trim(), phrase = $('#suPhrase').value;
+  if(!name) { $('#suErr').textContent = 'Enter your name.'; return null; }
+  if(phrase.length < 8) { $('#suErr').textContent = 'Use a longer secret phrase (8+ characters, ideally 4+ words).'; return null; }
+  return {name, phrase};
+}
+$('#suCreate').onclick = () => {
+  const v = setupCheck(); if(!v) return;
+  const code = Array.from(crypto.getRandomValues(new Uint8Array(6)), b => CODE_CHARS[b % CODE_CHARS.length]).join('');
+  Object.assign(store, {name:v.name, phrase:v.phrase, code, role:'a', partnerName:'', game:newGame(), messages:[], outbox:[]});
+  saveNow(); startMain();
+};
+$('#suJoin').onclick = () => {
+  const v = setupCheck(); if(!v) return;
+  const code = $('#suCode').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code)) return $('#suErr').textContent = 'The code is 6 letters/numbers.';
+  Object.assign(store, {name:v.name, phrase:v.phrase, code, role:'b', partnerName:'', game:newGame(), messages:[], outbox:[]});
+  saveNow(); startMain();
+};
+
+/* ================= main ================= */
+let tab = 'chat';
+async function startMain(){
+  show('main');
+  sessionKey = await deriveKey(store.phrase, enc.encode('duo-session|' + store.code), 200000);
+  renderHeader(); renderChat(); renderChallenge(true); renderHistory(); renderSettings();
+  startPeer();
+}
+for(const b of document.querySelectorAll('nav button')) b.onclick = () => setTab(b.dataset.tab);
+function setTab(t){
+  tab = t;
+  for(const b of document.querySelectorAll('nav button')) b.classList.toggle('active', b.dataset.tab === t);
+  for(const v of document.querySelectorAll('.view')) v.hidden = v.id !== 'v-' + t;
+  if(t === 'chat'){ $('#chatBadge').hidden = true; const m=$('#msgs'); m.scrollTop = m.scrollHeight; }
+  if(t === 'challenge') $('#chBadge').hidden = true;
+  if(t === 'settings') renderSettings();
+  if(t === 'history') renderHistory();
+}
+$('#lockBtn').onclick = () => location.reload();
+
+/* auto-lock in background */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden){ hiddenAt = Date.now(); if(vaultKey) saveNow(); return; }
+  if(vaultKey && hiddenAt && Date.now() - hiddenAt > LOCK_AFTER) { location.reload(); return; }
+  if(vaultKey && store && store.code) wakeConnection();
+  if(store && store.game.challenge) wantWake = null; // re-request wake lock
+});
+
+/* ================= peer-to-peer connection ================= */
+let peer = null, conn = null, connected = false, sessionKey = null;
+let offset = 0;           // host clock minus my clock (host = 0)
+let dialTimer = null, peerErr = '';
+const chunks = {};
+const idFor = r => 'duo-' + store.code.toLowerCase() + '-' + r;
+const nowShared = () => Date.now() + offset;
+const toLocal = t => t - offset;
+
+function setStatus(state, text){
+  const d = $('#dot'); d.className = 'dot ' + ({on:'on', wait:'wait', off:'off'}[state] || '');
+  $('#status').textContent = text;
+}
+function renderHeader(){
+  $('#partner').textContent = store.partnerName || (store.role === 'a' ? 'Waiting for partner' : 'Connecting');
+}
+function startPeer(){
+  if(typeof Peer === 'undefined'){ setStatus('off', "Couldn't load the connection library. Check your internet."); return; }
+  if(peer) { try{ peer.destroy(); }catch(e){} }
+  connected = false; conn = null;
+  setStatus('wait', 'Connecting…');
+  peer = new Peer(idFor(store.role), {
+    debug: 0,
+    config: { iceServers: [{urls:'stun:stun.l.google.com:19302'}, {urls:'stun:stun1.l.google.com:19302'}, {urls:'stun:stun.cloudflare.com:3478'}] }
+  });
+  peer.on('open', () => {
+    if(store.role === 'a') setStatus('wait', 'Waiting for partner · code ' + store.code);
+    else { setStatus('wait', 'Looking for partner…'); dial(); }
+  });
+  peer.on('connection', c => { if(store.role !== 'a') { c.close(); return; } attach(c); });
+  peer.on('disconnected', () => { setTimeout(() => { if(peer && !peer.destroyed && peer.disconnected) try{ peer.reconnect(); }catch(e){} }, 2000); });
+  peer.on('error', e => {
+    if(e.type === 'unavailable-id'){ setStatus('wait', 'Reconnecting…'); setTimeout(startPeer, 4000); }
+    else if(e.type === 'peer-unavailable'){ if(!connected) setStatus('wait', 'Partner not online yet – retrying…'); scheduleDial(); }
+    else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){ setStatus('off', 'Connection problem – retrying…'); setTimeout(startPeer, 5000); }
+    else console.warn('peer error', e.type, e);
+  });
+}
+function scheduleDial(){ clearTimeout(dialTimer); if(store.role === 'b') dialTimer = setTimeout(dial, 4000); }
+function dial(){
+  if(connected || !peer || peer.destroyed || peer.disconnected) { if(!connected) scheduleDial(); return; }
+  const c = peer.connect(idFor('a'), {reliable:true, serialization:'json'});
+  attach(c);
+  setTimeout(() => { if(!c.open && !connected){ try{ c.close(); }catch(e){} scheduleDial(); } }, 9000);
+}
+function attach(c){
+  c.on('open', () => {
+    if(conn && conn !== c){
+      if(store.role === 'a'){ const old = conn; conn = c; try{ old.close(); }catch(e){} }  // host prefers newest
+      else { c.close(); return; }
+    }
+    conn = c; connected = true; peerErr = '';
+    setStatus('on', 'Connected');
+    onConnected();
+  });
+  c.on('data', d => onData(d));
+  c.on('close', () => {
+    if(conn !== c) return;
+    conn = null; connected = false;
+    setStatus('off', (store.partnerName || 'Partner') + ' disconnected – waiting…');
+    renderChallenge(true);
+    if(store.role === 'b') scheduleDial();
+  });
+  c.on('error', e => console.warn('conn error', e));
+}
+function wakeConnection(){
+  if(!peer || peer.destroyed) return startPeer();
+  if(peer.disconnected) { try{ peer.reconnect(); }catch(e){ startPeer(); } }
+  if(!connected && store.role === 'b') dial();
+}
+
+async function sendObj(obj){
+  if(!connected || !conn) return false;
+  try{
+    const env = await seal(sessionKey, JSON.stringify(obj));
+    const s = JSON.stringify(env);
+    if(s.length <= CHUNK) conn.send({e:env});
+    else{
+      const id = uid(), n = Math.ceil(s.length / CHUNK);
+      for(let i=0; i<n; i++){
+        while(conn && conn.dataChannel && conn.dataChannel.bufferedAmount > 1e6) await new Promise(r => setTimeout(r, 30));
+        if(!conn) return false;
+        conn.send({c:id, i, n, p:s.slice(i*CHUNK, (i+1)*CHUNK)});
+      }
+    }
+    return true;
+  }catch(e){ console.warn(e); return false; }
+}
+function onData(d){
+  if(!d || typeof d !== 'object') return;
+  if(d.e) return handleEnv(d.e);
+  if(d.c){
+    const b = chunks[d.c] || (chunks[d.c] = {n:d.n, got:0, parts:[]});
+    if(b.parts[d.i] === undefined){ b.parts[d.i] = d.p; b.got++; }
+    if(b.got === b.n){ delete chunks[d.c]; try{ handleEnv(JSON.parse(b.parts.join(''))); }catch(e){} }
+  }
+}
+async function handleEnv(env){
+  let obj;
+  try{ obj = JSON.parse(await unseal(sessionKey, env)); }
+  catch(e){
+    setStatus('off', "Secret phrase doesn't match");
+    if(!peerErr){ peerErr = 'phrase'; toast("Your secret phrases don't match. One of you should unpair and re-enter it."); }
+    return;
+  }
+  route(obj);
+}
+function onConnected(){
+  sendObj({type:'hello', name:store.name, role:store.role});
+  if(store.role === 'b') syncClock();
+  flushOutbox();
+  renderChallenge(true);
+}
+function syncClock(){
+  let n = 0; const iv = setInterval(() => { if(!connected || ++n > 6) return clearInterval(iv); sendObj({type:'ping', t0:Date.now()}); }, 200);
+}
+let bestRtt = Infinity;
+function route(o){
+  switch(o.type){
+    case 'hello':
+      if(o.role === store.role){ setStatus('off', 'Both phones are on the same side'); toast('Both phones are set up the same way. One of you should unpair and join with the code.'); return; }
+      store.partnerName = String(o.name || 'Partner').slice(0, 24); save(); renderHeader();
+      setStatus('on', 'Connected');
+      if(store.role === 'a') sendState();
+      renderChat(); renderHistory();
+      break;
+    case 'ping': sendObj({type:'pong', t0:o.t0, t1:Date.now()}); break;
+    case 'pong': {
+      const now = Date.now(), rtt = now - o.t0;
+      if(rtt < bestRtt){ bestRtt = rtt; offset = o.t1 - (o.t0 + now) / 2; }
+      break;
+    }
+    case 'msg': receiveMsg(o.m); break;
+    case 'ack': {
+      const m = store.messages.find(x => x.id === o.id);
+      if(m && m.pending){ m.pending = false; updateMsg(m); }
+      store.outbox = store.outbox.filter(x => !(x.m && x.m.id === o.id)); save();
+      break;
+    }
+    case 'del': deleteImage(o.id, false); break;
+    case 'wipe': wipeImages(false); break;
+    case 'action': if(store.role === 'a') applyAction('b', o.a, o.p || {}); break;
+    case 'state': if(store.role === 'b'){ store.game = o.game; save(); onGameChanged(); } break;
+  }
+}
+
+/* outbox: messages wait here until the other phone confirms receipt */
+let flushing = false;
+async function flushOutbox(){
+  if(flushing || !connected) return; flushing = true;
+  try{
+    for(const item of [...store.outbox]){
+      const ok = await sendObj(item);
+      if(!ok) break;
+      if(item.type === 'del' || item.type === 'wipe') store.outbox = store.outbox.filter(x => x !== item);
+    }
+    save();
+  } finally { flushing = false; }
+}
+
+/* ================= chat ================= */
+function renderChat(){
+  const box = $('#msgs'); box.innerHTML = '';
+  if(!store.messages.length){
+    box.innerHTML = `<div class="empty">No messages yet.<br>Images you send are encrypted and delete themselves from both phones after 2 hours.</div>`;
+    return;
+  }
+  for(const m of store.messages) box.appendChild(msgEl(m));
+  box.scrollTop = box.scrollHeight;
+}
+function msgEl(m){
+  const mine = m.from === store.role;
+  const d = document.createElement('div');
+  d.className = 'msg ' + (mine ? 'me' : 'them'); d.dataset.id = m.id;
+  const b = document.createElement('div');
+  if(m.kind === 'text'){ b.className = 'bubble'; b.textContent = m.text; }
+  else if(m.deleted){ b.className = 'bubble gone'; b.textContent = m.expired ? 'Image deleted (2-hour limit)' : 'Image deleted'; }
+  else{
+    b.className = 'bubble img';
+    const im = new Image(); im.alt = 'Image'; im.draggable = false;
+    im.src = 'data:image/jpeg;base64,' + m.data;
+    im.oncontextmenu = e => e.preventDefault();
+    im.onclick = () => { $('#viewer img').src = im.src; $('#viewer').hidden = false; };
+    b.appendChild(im);
+  }
+  d.appendChild(b);
+  const meta = document.createElement('div'); meta.className = 'meta';
+  meta.innerHTML = `<span>${fmtTime(m.t)}${mine ? (m.pending ? ' · sending…' : ' · ✓') : ''}</span>`;
+  if(m.kind === 'img' && !m.deleted){
+    const ex = document.createElement('span'); ex.className = 'exp'; ex.dataset.exp = m.expires; ex.textContent = expText(m.expires);
+    const del = document.createElement('button'); del.textContent = 'Delete';
+    del.onclick = () => { if(confirm('Delete this image from both phones?')) deleteImage(m.id, true); };
+    meta.append(ex, del);
+  }
+  d.appendChild(meta);
+  return d;
+}
+function updateMsg(m){
+  const old = document.querySelector(`.msg[data-id="${m.id}"]`);
+  if(old) old.replaceWith(msgEl(m));
+}
+function appendMsg(m){
+  const box = $('#msgs');
+  if(box.querySelector('.empty')) box.innerHTML = '';
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  box.appendChild(msgEl(m));
+  if(nearBottom || m.from === store.role) box.scrollTop = box.scrollHeight;
+}
+function expText(exp){
+  const ms = exp - Date.now(); if(ms <= 0) return 'deleting…';
+  const mins = Math.ceil(ms / 60000);
+  return 'deletes in ' + (mins >= 60 ? Math.floor(mins/60) + 'h ' + (mins%60) + 'm' : mins + 'm');
+}
+$('#chatForm').onsubmit = e => {
+  e.preventDefault();
+  const text = $('#chatIn').value.trim(); if(!text) return;
+  $('#chatIn').value = '';
+  addOutgoing({id:uid(), kind:'text', from:store.role, t:Date.now(), text});
+};
+$('#imgBtn').onclick = () => $('#imgFile').click();
+$('#imgFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if(!f) return;
+  try{
+    toast('Encrypting image…');
+    const data = await compressImage(f);
+    addOutgoing({id:uid(), kind:'img', from:store.role, t:Date.now(), data});
+  }catch(err){ toast("Couldn't read that image."); }
+};
+function addOutgoing(m){
+  const wire = {...m};
+  m.pending = true;
+  if(m.kind === 'img') m.expires = Date.now() + IMG_LIFE;
+  store.messages.push(m);
+  store.outbox.push({type:'msg', m:wire});
+  save(); appendMsg(m);
+  if(!connected) toast('Will send when ' + (store.partnerName || 'your partner') + ' connects.');
+  flushOutbox();
+}
+function receiveMsg(w){
+  if(!w || !w.id) return;
+  if(!store.messages.some(x => x.id === w.id)){
+    const m = {id:w.id, kind:w.kind === 'img' ? 'img' : 'text', from:other(store.role), t:Number(w.t) || Date.now()};
+    if(m.kind === 'text') m.text = String(w.text || '').slice(0, 5000);
+    else { m.data = String(w.data || ''); m.expires = Date.now() + IMG_LIFE; }
+    store.messages.push(m); save(); appendMsg(m);
+    if(tab !== 'chat') $('#chatBadge').hidden = false;
+    if(document.hidden || tab !== 'chat') { if(navigator.vibrate) navigator.vibrate(60); }
+  }
+  sendObj({type:'ack', id:w.id});
+}
+async function compressImage(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
+    const max = 1400; let w = img.naturalWidth, h = img.naturalHeight;
+    const s = Math.min(1, max / Math.max(w, h)); w = Math.round(w*s); h = Math.round(h*s);
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/jpeg', 0.75).split(',')[1];   // re-encoding also strips location/EXIF data
+  } finally { URL.revokeObjectURL(url); }
+}
+function scrubImage(m, expired){
+  m.deleted = true; m.expired = !!expired; delete m.data;
+  store.outbox = store.outbox.filter(x => !(x.m && x.m.id === m.id));
+}
+function deleteImage(id, tellPartner){
+  const m = store.messages.find(x => x.id === id);
+  if(m && m.kind === 'img' && !m.deleted){ scrubImage(m, false); updateMsg(m); }
+  if(tellPartner){ store.outbox.push({type:'del', id}); flushOutbox(); }
+  save();
+}
+function wipeImages(tellPartner){
+  for(const m of store.messages) if(m.kind === 'img' && !m.deleted) scrubImage(m, false);
+  if(tellPartner){ store.outbox.push({type:'wipe'}); flushOutbox(); }
+  save(); renderChat();
+}
+function sweepImages(){
+  if(!store) return;
+  let changed = false;
+  for(const m of store.messages) if(m.kind === 'img' && !m.deleted && m.expires <= Date.now()){ scrubImage(m, true); changed = true; updateMsg(m); }
+  if(changed) save();
+  for(const el of document.querySelectorAll('.exp')) el.textContent = expText(+el.dataset.exp);
+}
+setInterval(sweepImages, 20000);
+$('#viewer').onclick = () => { $('#viewer').hidden = true; $('#viewer img').src = ''; };
+$('#viewer').oncontextmenu = e => e.preventDefault();
+
+/* ================= challenge game (host phone is the referee) ================= */
+const doerOf = ch => other(ch.by);
+const nameOf = r => r === store.role ? 'You' : (store.partnerName || 'Partner');
+function act(a, p = {}){
+  if(!connected){ toast('Not connected to ' + (store.partnerName || 'your partner') + '.'); return; }
+  if(store.role === 'a') applyAction('a', a, p);
+  else sendObj({type:'action', a, p});
+}
+function applyAction(actor, a, p){
+  const g = store.game, ch = g.challenge, now = nowShared();
+  let changed = true;
+  switch(a){
+    case 'propose':
+      if(ch || g.turn !== actor) return;
+      g.challenge = {
+        id: uid(), by: actor,
+        task: String(p.task || '').slice(0, 500),
+        durationMs: clamp(Math.round(+p.durationMs || 0), 1000, 3 * 3600000),
+        bpm: p.bpm ? clamp(Math.round(+p.bpm), BPM_MIN, BPM_MAX) : null,
+        reward: String(p.reward || '').slice(0, 200),
+        sanction: String(p.sanction || '').slice(0, 200),
+        status: 'proposed', votes: {}, proposedAt: now
+      };
+      g.notice = null;
+      break;
+    case 'withdraw':
+      if(!ch || ch.status !== 'proposed' || ch.by !== actor) return;
+      g.challenge = null; break;
+    case 'decline':
+      if(!ch || ch.status !== 'proposed' || actor === ch.by) return;
+      g.challenge = null; g.notice = {t:now, who:actor, text:'declined the challenge'}; break;
+    case 'accept':
+      if(!ch || ch.status !== 'proposed' || actor === ch.by) return;
+      ch.status = 'running'; ch.startAt = now + 3000; ch.endAt = ch.startAt + ch.durationMs; break;
+    case 'pause':
+      if(!ch || ch.status !== 'running' || now < ch.startAt) return;
+      ch.status = 'paused'; ch.remaining = Math.max(0, ch.endAt - now); break;
+    case 'resume':
+      if(!ch || ch.status !== 'paused') return;
+      ch.status = 'running'; ch.startAt = now + 3000; ch.endAt = ch.startAt + ch.remaining; break;
+    case 'abort':
+      if(!ch || !['running','paused'].includes(ch.status)) return;
+      g.challenge = null; g.notice = {t:now, who:actor, text:'stopped the challenge'}; break;
+    case 'finish':
+      if(!ch || ch.status !== 'running' || actor !== doerOf(ch) || now < ch.startAt) return;
+      ch.status = 'voting'; ch.endedAt = now; ch.early = true; break;
+    case 'timeup':
+      if(!ch || ch.status !== 'running' || now < ch.endAt) return;
+      ch.status = 'voting'; ch.endedAt = ch.endAt; break;
+    case 'vote':
+      if(!ch || ch.status !== 'voting' || !['completed','failed'].includes(p.result)) return;
+      ch.votes[actor] = p.result;
+      if(ch.votes.a && ch.votes.a === ch.votes.b){
+        const entry = {...ch, outcome: ch.votes.a, finishedAt: now};
+        delete entry.votes;
+        g.history.unshift(entry); g.history = g.history.slice(0, 300);
+        g.last = entry; g.turn = doerOf(ch); g.challenge = null; g.notice = null;
+      }
+      break;
+    default: changed = false;
+  }
+  if(!changed) return;
+  g.v++; save(); sendState(); onGameChanged();
+}
+function sendState(){ sendObj({type:'state', game:store.game}); }
+setInterval(() => {   // referee checks the clock
+  if(!store || store.role !== 'a') return;
+  const ch = store.game.challenge;
+  if(ch && ch.status === 'running' && nowShared() >= ch.endAt) applyAction('a', 'timeup');
+}, 200);
+
+let lastView = '';
+function onGameChanged(){
+  const before = lastView;
+  renderChallenge(); renderHistory();
+  const v = chView();
+  if(v !== before && (v === 'respond' || v.startsWith('run:') || v.startsWith('vote::'))){
+    if(tab !== 'challenge') { $('#chBadge').hidden = false; if(v === 'respond' && navigator.vibrate) navigator.vibrate([80,60,80]); }
+    if(v === 'respond' || v.startsWith('run:')) setTab('challenge');
+  }
+}
+function chView(){
+  const g = store.game, ch = g.challenge;
+  if(!ch) return g.turn === store.role ? 'set' : 'wait-set';
+  if(ch.status === 'proposed') return ch.by === store.role ? 'wait-accept' : 'respond';
+  if(ch.status === 'voting') return 'vote:' + (ch.votes[store.role] || '') + ':' + (ch.votes[other(store.role)] || '');
+  return 'run:' + ch.status + ':' + ch.startAt + ':' + store.muted;
+}
+function detailsHtml(ch){
+  return `<dl class="kv">
+    <dt>Time</dt><dd>${fmtDur(ch.durationMs)}</dd>
+    <dt>Tempo</dt><dd>${ch.bpm ? ch.bpm + ' bpm' : 'No metronome'}</dd>
+    <dt>Reward</dt><dd>${esc(ch.reward) || '<span class="sub">None</span>'}</dd>
+    <dt>Sanction</dt><dd>${esc(ch.sanction) || '<span class="sub">None</span>'}</dd>
+  </dl>`;
+}
+function topNotices(){
+  const g = store.game; let h = '';
+  if(g.notice) h += `<div class="notice">${esc(nameOf(g.notice.who))} ${esc(g.notice.text)}.</div>`;
+  if(g.last && !g.challenge){
+    const L = g.last, ok = L.outcome === 'completed', doer = doerOf(L);
+    const what = ok ? (L.reward ? 'Reward: ' + esc(L.reward) : 'No reward set') : (L.sanction ? 'Sanction: ' + esc(L.sanction) : 'No sanction set');
+    h += `<div class="notice ${ok ? 'n-good' : 'n-bad'}"><b>Last challenge ${ok ? 'completed ✅' : 'not completed ❌'}</b><br>
+      <span class="sub">${esc(nameOf(doer))} · ${esc(L.task)}</span><br>${what}</div>`;
+  }
+  return h;
+}
+function renderChallenge(force){
+  if(!store) return;
+  const v = chView();
+  if(!force && v === lastView) return;
+  if(v !== lastView) stopPreview();
+  lastView = v;
+  const g = store.game, ch = g.challenge, box = $('#chBox');
+  const off = connected ? '' : `<div class="notice n-bad">Not connected – you both need the app open.</div>`;
+  const partner = esc(store.partnerName || 'your partner');
+
+  if(v === 'set'){
+    if(force || !box.querySelector('#fTask')) {
+      box.innerHTML = off + topNotices() + `<div class="card"><h2>Your turn to set a challenge</h2>
+        ${store.presets.length ? `<label>Saved challenges<select id="presetSel"><option value="">Choose one…</option>${store.presets.map((p,i)=>`<option value="${i}">${esc(p.task.slice(0,40))}</option>`).join('')}</select></label>` : ''}
+        <label>Challenge<textarea id="fTask" rows="3" maxlength="500" placeholder="What does ${partner} have to do?"></textarea></label>
+        <div class="row"><label>Minutes<input id="fMin" type="number" min="0" max="180" value="1" inputmode="numeric"></label>
+          <label>Seconds<input id="fSec" type="number" min="0" max="59" value="0" inputmode="numeric"></label></div>
+        <label class="check"><input type="checkbox" id="fMetOn" checked> Metronome</label>
+        <div id="metBox">
+          <div class="bpmRow"><button type="button" id="bpmDown">−</button><input id="fBpm" type="number" min="${BPM_MIN}" max="${BPM_MAX}" value="60" inputmode="numeric"><span class="sub">bpm</span><button type="button" id="bpmUp">+</button></div>
+          <input type="range" id="fBpmR" min="${BPM_MIN}" max="${BPM_MAX}" value="60">
+          <button type="button" class="ghost" id="previewBtn">▶ Preview the click</button>
+        </div>
+        <label>Reward if completed<input type="text" id="fReward" maxlength="200"></label>
+        <label>Sanction if not completed<input type="text" id="fSanction" maxlength="200"></label>
+        <label class="check"><input type="checkbox" id="fSave"> Save as a reusable challenge</label>
+        <button class="primary" id="sendCh">Send challenge</button>
+        ${store.presets.length ? `<button class="link" id="clearPresets">Delete saved challenges</button>` : ''}
+      </div>`;
+      wireSetForm();
+    }
+  } else if(v === 'wait-set'){
+    box.innerHTML = off + topNotices() + `<div class="card centerTxt"><h2>${partner}'s turn</h2><p class="sub">Waiting for ${partner} to set you a challenge.</p></div>`;
+  } else if(v === 'wait-accept'){
+    box.innerHTML = off + `<div class="card"><h2>Waiting for ${partner} to accept</h2><div class="task" style="text-align:left">${esc(ch.task)}</div>${detailsHtml(ch)}
+      <button class="ghost" id="withdrawBtn">Withdraw challenge</button></div>`;
+    $('#withdrawBtn').onclick = () => act('withdraw');
+  } else if(v === 'respond'){
+    box.innerHTML = off + `<div class="card"><h2>${partner} has set you a challenge</h2><div class="task" style="text-align:left">${esc(ch.task)}</div>${detailsHtml(ch)}
+      <div class="btns"><button class="danger" id="declineBtn">Decline</button><button class="good" id="acceptBtn">Accept &amp; start</button></div>
+      <p class="sub" style="margin-top:10px">The timer starts 3 seconds after you accept.</p></div>`;
+    $('#acceptBtn').onclick = () => { ensureAudio(); act('accept'); };
+    $('#declineBtn').onclick = () => act('decline');
+  } else if(v.startsWith('run:')){
+    const iDo = doerOf(ch) === store.role, paused = ch.status === 'paused';
+    box.innerHTML = off + `<div class="card">
+      <div class="sub centerTxt">${iDo ? 'Your challenge from ' + partner : partner + ' is doing your challenge'}</div>
+      <div class="task" style="margin-top:6px">${esc(ch.task)}</div>
+      <div id="bigTimer" class="timer">--:--</div>
+      <div id="timerSub" class="sub centerTxt">&nbsp;</div>
+      <div class="sub centerTxt" style="margin-top:4px">${ch.bpm ? '♩ ' + ch.bpm + ' bpm' : 'No metronome'}</div>
+      <div class="rs"><div><b>Reward</b>${esc(ch.reward) || '–'}</div><div><b>Sanction</b>${esc(ch.sanction) || '–'}</div></div>
+      <div class="btns">
+        <button class="ghost" id="muteBtn">${store.muted ? '🔇 Sound off' : '🔊 Sound on'}</button>
+        <button class="ghost" id="pauseBtn">${paused ? '▶ Resume' : '⏸ Pause'}</button>
+        ${iDo ? `<button class="good" id="finishBtn" ${paused ? 'disabled' : ''}>Finished</button>` : ''}
+        <button class="danger" id="abortBtn" ${iDo ? '' : 'style="grid-column:span 2"'}>Stop challenge</button>
+      </div></div>`;
+    $('#muteBtn').onclick = () => { ensureAudio(); store.muted = !store.muted; save(); renderChallenge(true); };
+    $('#pauseBtn').onclick = () => act(paused ? 'resume' : 'pause');
+    $('#abortBtn').onclick = () => { if(confirm('Stop this challenge? It won\'t count either way.')) act('abort'); };
+    if(iDo) $('#finishBtn').onclick = () => { if(confirm('Finished the challenge early?')) act('finish'); };
+  } else if(v.startsWith('vote:')){
+    const mine = ch.votes[store.role], theirs = ch.votes[other(store.role)];
+    const label = r => r === 'completed' ? 'Completed' : 'Not completed';
+    const disagree = mine && theirs && mine !== theirs;
+    box.innerHTML = off + `<div class="card"><h2>${ch.early ? 'Finished early' : "Time's up"} – was it completed?</h2>
+      <div class="task" style="text-align:left;font-size:17px">${esc(ch.task)}</div>
+      <div class="rs"><div><b>Reward</b>${esc(ch.reward) || '–'}</div><div><b>Sanction</b>${esc(ch.sanction) || '–'}</div></div>
+      <div class="btns"><button class="bad" id="vFail">Not completed</button><button class="good" id="vDone">Completed</button></div>
+      <p class="sub" style="margin-top:12px">You: ${mine ? '<b>' + label(mine) + '</b>' : 'not chosen yet'} · ${partner}: ${theirs ? '<b>' + label(theirs) + '</b>' : 'not chosen yet'}</p>
+      ${disagree ? `<div class="notice n-bad">You disagree. Talk it through in the chat, then one of you changes your answer.</div>` : '<p class="sub">You both need to pick the same answer.</p>'}
+    </div>`;
+    $('#vDone').onclick = () => act('vote', {result:'completed'});
+    $('#vFail').onclick = () => act('vote', {result:'failed'});
+  }
+  updateTimer();
+}
+function wireSetForm(){
+  const bpm = $('#fBpm'), rng = $('#fBpmR');
+  const setBpm = n => { n = clamp(Math.round(+n || 60), BPM_MIN, BPM_MAX); bpm.value = n; rng.value = n; if(previewIv) startPreview(); };
+  rng.oninput = () => setBpm(rng.value);
+  bpm.onchange = () => setBpm(bpm.value);
+  $('#bpmDown').onclick = () => setBpm(+bpm.value - 1);
+  $('#bpmUp').onclick = () => setBpm(+bpm.value + 1);
+  $('#fMetOn').onchange = e => { $('#metBox').hidden = !e.target.checked; if(!e.target.checked) stopPreview(); };
+  $('#previewBtn').onclick = () => { ensureAudio(); previewIv ? stopPreview() : startPreview(); };
+  const ps = $('#presetSel');
+  if(ps) ps.onchange = () => {
+    const p = store.presets[+ps.value]; if(!p) return;
+    $('#fTask').value = p.task; $('#fMin').value = Math.floor(p.durationMs / 60000); $('#fSec').value = Math.round(p.durationMs % 60000 / 1000);
+    $('#fMetOn').checked = !!p.bpm; $('#metBox').hidden = !p.bpm; if(p.bpm) setBpm(p.bpm);
+    $('#fReward').value = p.reward; $('#fSanction').value = p.sanction;
+  };
+  const cp = $('#clearPresets');
+  if(cp) cp.onclick = () => { if(confirm('Delete all saved challenges on this phone?')){ store.presets = []; save(); renderChallenge(true); } };
+  $('#sendCh').onclick = () => {
+    const task = $('#fTask').value.trim();
+    const durationMs = (clamp(+$('#fMin').value || 0, 0, 180) * 60 + clamp(+$('#fSec').value || 0, 0, 59)) * 1000;
+    if(!task) return toast('Describe the challenge.');
+    if(durationMs < 1000) return toast('Set a time limit.');
+    const p = {task, durationMs, bpm: $('#fMetOn').checked ? clamp(+bpm.value, BPM_MIN, BPM_MAX) : null,
+      reward: $('#fReward').value.trim(), sanction: $('#fSanction').value.trim()};
+    if($('#fSave').checked){ store.presets.unshift(p); store.presets = store.presets.slice(0, 30); save(); }
+    stopPreview();
+    act('propose', p);
+  };
+}
+
+/* timer display */
+function updateTimer(){
+  const el = document.getElementById('bigTimer'); if(!el || !store) return;
+  const ch = store.game.challenge; if(!ch) return;
+  const sub = document.getElementById('timerSub');
+  if(ch.status === 'paused'){ el.textContent = fmtDur(ch.remaining); el.classList.remove('soon'); sub.textContent = 'Paused'; return; }
+  const now = Date.now(), start = toLocal(ch.startAt), end = toLocal(ch.endAt);
+  if(now < start){ el.textContent = fmtDur(end - start); sub.textContent = 'Starting in ' + Math.ceil((start - now) / 1000) + '…'; el.classList.remove('soon'); return; }
+  const left = end - now;
+  el.textContent = fmtDur(left);
+  el.classList.toggle('soon', left <= 10000);
+  sub.textContent = left <= 0 ? "Time's up" : 'Go!';
+}
+(function loop(){ updateTimer(); manageWake(); requestAnimationFrame(loop); })();
+
+/* ================= audio: metronome & cues ================= */
+let actx = null;
+function ensureAudio(){
+  try{
+    if(!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if(actx.state === 'suspended') actx.resume();
+    // iOS unlock: play a silent blip inside the tap
+    const b = actx.createBuffer(1, 1, 22050), s = actx.createBufferSource(); s.buffer = b; s.connect(actx.destination); s.start(0);
+  }catch(e){}
+}
+document.addEventListener('pointerdown', () => { if(actx && actx.state === 'suspended') actx.resume(); }, {passive:true});
+function tone(wall, freq, dur, vol, type = 'sine'){
+  if(!actx) return;
+  const t = actx.currentTime + Math.max(0, (wall - Date.now()) / 1000);
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(actx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+const click = wall => tone(wall, 1700, 0.04, 0.9, 'triangle');
+
+let sched = {key:null, next:0, done:new Set()};
+setInterval(() => {
+  if(!actx || !store) return;
+  const ch = store.game.challenge;
+  if(!ch || ch.status !== 'running'){ sched.key = null; return; }
+  const now = Date.now(), start = toLocal(ch.startAt), end = toLocal(ch.endAt), horizon = now + 150;
+  const key = ch.id + ':' + ch.startAt;
+  if(sched.key !== key){
+    const iv = ch.bpm ? 60000 / ch.bpm : 0;
+    sched = {key, next: iv ? Math.max(0, Math.ceil((now - start) / iv)) : 0, done:new Set()};
+  }
+  const cues = [['c2', start - 2000, () => tone(start - 2000, 660, 0.12, 0.5)],
+                ['c1', start - 1000, () => tone(start - 1000, 660, 0.12, 0.5)],
+                ['go', start, () => { if(!ch.bpm) tone(start, 990, 0.18, 0.6); }],
+                ['end', end, () => { tone(end, 880, 0.15, 0.6); tone(end + 250, 880, 0.15, 0.6); tone(end + 500, 1320, 0.35, 0.6); }]];
+  for(const [k, t, fn] of cues){
+    if(!sched.done.has(k) && t <= horizon){ sched.done.add(k); if(!store.muted && t >= now - 60) fn(); }
+  }
+  if(ch.bpm){
+    const iv = 60000 / ch.bpm;
+    while(true){
+      const bt = start + sched.next * iv;
+      if(bt > horizon || bt >= end - 5) break;
+      if(!store.muted && bt >= now - 30) click(bt);
+      sched.next++;
+    }
+  }
+}, 25);
+
+let previewIv = null;
+function startPreview(){
+  stopPreview();
+  const b = document.getElementById('fBpm'); if(!b) return;
+  const iv = 60000 / clamp(+b.value, BPM_MIN, BPM_MAX);
+  let next = Date.now() + 50;
+  previewIv = setInterval(() => { while(next < Date.now() + 150){ click(next); next += iv; } }, 25);
+  const pb = document.getElementById('previewBtn'); if(pb) pb.textContent = '■ Stop preview';
+}
+function stopPreview(){
+  if(previewIv) clearInterval(previewIv); previewIv = null;
+  const pb = document.getElementById('previewBtn'); if(pb) pb.textContent = '▶ Preview the click';
+}
+
+/* keep the screen on during a challenge */
+let wakeLock = null, wantWake = false;
+function manageWake(){
+  if(!store || !('wakeLock' in navigator)) return;
+  const ch = store.game.challenge;
+  const want = !!ch && ['running','paused'].includes(ch.status) && !document.hidden;
+  if(want && (!wakeLock || wantWake === null)){
+    wantWake = true;
+    navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
+    wakeLock = wakeLock || 'pending';
+  } else if(!want && wakeLock){
+    if(wakeLock !== 'pending') wakeLock.release().catch(() => {});
+    wakeLock = null; wantWake = false;
+  }
+}
+
+/* ================= history ================= */
+function renderHistory(){
+  if(!store) return;
+  const h = store.game.history, me = store.role, them = other(me);
+  const tally = r => { const mine = h.filter(x => doerOf(x) === r); return [mine.filter(x => x.outcome === 'completed').length, mine.length]; };
+  const [mc, mt] = tally(me), [tc, tt] = tally(them);
+  const partner = esc(store.partnerName || 'Partner');
+  let html = `<div class="score"><div><span class="sub">You completed</span><b>${mc}/${mt}</b></div><div><span class="sub">${partner} completed</span><b>${tc}/${tt}</b></div></div><div class="card">`;
+  if(!h.length) html += `<p class="sub" style="margin:0">No challenges finished yet.</p>`;
+  for(const x of h){
+    const ok = x.outcome === 'completed';
+    html += `<div class="hist"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+      <span class="pill ${ok ? 'p-good' : 'p-bad'}">${ok ? 'Completed' : 'Not completed'}</span><span class="sub">${fmtDate(x.finishedAt - offset)}</span></div>
+      <div style="margin-top:6px;overflow-wrap:anywhere"><b>${esc(nameOf(doerOf(x)))}</b> · ${esc(x.task)}</div>
+      <div class="sub">${fmtDur(x.durationMs)}${x.bpm ? ' · ' + x.bpm + ' bpm' : ''} · set by ${x.by === store.role ? 'you' : esc(store.partnerName || 'partner')}</div>
+      <div class="sub">${ok ? 'Reward: ' + (esc(x.reward) || 'none') : 'Sanction: ' + (esc(x.sanction) || 'none')}</div></div>`;
+  }
+  $('#histBox').innerHTML = html + '</div>';
+}
+
+/* ================= settings ================= */
+function renderSettings(){
+  if(!store) return;
+  const imgs = store.messages.filter(m => m.kind === 'img' && !m.deleted).length;
+  $('#setBox').innerHTML = `
+    <div class="card"><h2>Pairing</h2>
+      <p class="sub">Code (share with your partner):</p><div class="code">${esc(store.code)}</div>
+      <dl class="kv"><dt>You</dt><dd>${esc(store.name)}</dd><dt>Partner</dt><dd>${esc(store.partnerName) || '<span class="sub">Not connected yet</span>'}</dd>
+      <dt>This phone</dt><dd>${store.role === 'a' ? 'Created the code' : 'Joined with the code'}</dd></dl>
+      <p class="sub">Your partner opens the app, taps “or enter their code”, and types this code with the same secret phrase.</p>
+    </div>
+    <div class="card"><h2>Images</h2>
+      <p class="sub">${imgs} image${imgs === 1 ? '' : 's'} on this phone. Images are only ever stored on your two phones, encrypted, and delete themselves after 2 hours.</p>
+      <button class="danger" id="wipeImgs">Delete all images from both phones</button>
+    </div>
+    <div class="card"><h2>This phone</h2>
+      <button class="ghost" id="clearChat">Clear chat history on this phone</button>
+      <button class="ghost" id="lockNow">Lock now</button>
+      <button class="danger" id="unpair">Unpair (keep password, start over)</button>
+      <button class="danger" id="resetAll">Reset app (delete everything)</button>
+      <p class="sub" style="margin-top:12px">Tip: add this page to your home screen so it opens like an app. On iPhone, sound plays even with the silent switch on only if your volume is up. Turn the silent switch off if you can't hear the click.</p>
+    </div>`;
+  $('#wipeImgs').onclick = () => { if(confirm('Delete every image from both phones?')) { wipeImages(true); renderSettings(); toast('Images deleted.'); } };
+  $('#clearChat').onclick = () => { if(confirm('Clear all messages and images on this phone?')){ store.messages = []; store.outbox = store.outbox.filter(x => x.type !== 'msg'); save(); renderChat(); renderSettings(); } };
+  $('#lockNow').onclick = () => location.reload();
+  $('#unpair').onclick = async () => {
+    if(!confirm('Unpair? This clears the pairing, chat and challenge history on this phone.')) return;
+    Object.assign(store, {code:'', role:'', partnerName:'', phrase:'', messages:[], outbox:[], game:newGame()});
+    await saveNow(); location.reload();
+  };
+  $('#resetAll').onclick = () => { if(confirm('Delete everything on this phone, including your password?')) wipeEverything(); };
+}
+
+/* ================= boot ================= */
+if(!window.crypto || !crypto.subtle){
+  document.body.innerHTML = '<p style="padding:24px">This page must be opened over https (e.g. GitHub Pages).</p>';
+} else if(localStorage.getItem(VAULT) && localStorage.getItem(VAULT+'_salt')) show('s-unlock');
+else show('s-create');
+</script>
+</body>
+</html>
