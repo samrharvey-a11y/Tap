@@ -452,6 +452,7 @@ function setTab(t){
   if(t === 'history') renderHistory();
 }
 $('#lockBtn').onclick = () => location.reload();
+document.querySelector('header .who').onclick = () => { if(!connected){ toast('Reconnecting…'); startPeer(); } };
 
 /* auto-lock in background */
 let hiddenAt = 0;
@@ -496,12 +497,12 @@ function startPeer(){
   peer.on('disconnected', () => { setTimeout(() => { if(peer && !peer.destroyed && peer.disconnected) try{ peer.reconnect(); }catch(e){} }, 2000); });
   peer.on('error', e => {
     if(e.type === 'unavailable-id'){ setStatus('wait', 'Reconnecting…'); setTimeout(startPeer, 4000); }
-    else if(e.type === 'peer-unavailable'){ if(!connected) setStatus('wait', 'Partner not online yet – retrying…'); scheduleDial(); }
+    else if(e.type === 'peer-unavailable'){ if(!connected) setStatus('wait', (store.partnerName || 'Partner') + "'s device not found – retrying (tap to retry now)"); scheduleDial(); }
     else if(['network','server-error','socket-error','socket-closed'].includes(e.type)){ setStatus('off', 'Connection problem – retrying…'); setTimeout(startPeer, 5000); }
     else console.warn('peer error', e.type, e);
   });
 }
-function scheduleDial(){ clearTimeout(dialTimer); if(store.role === 'b') dialTimer = setTimeout(dial, 4000); }
+function scheduleDial(){ clearTimeout(dialTimer); if(store.role === 'b') dialTimer = setTimeout(dial, 3000); }
 function dial(){
   if(connected || !peer || peer.destroyed || peer.disconnected) { if(!connected) scheduleDial(); return; }
   const c = peer.connect(idFor('a'), {reliable:true, serialization:'json'});
@@ -514,20 +515,28 @@ function attach(c){
       if(store.role === 'a'){ const old = conn; conn = c; try{ old.close(); }catch(e){} }  // host prefers newest
       else { c.close(); return; }
     }
-    conn = c; connected = true; peerErr = '';
+    conn = c; connected = true; peerErr = ''; lastRx = Date.now();
     setStatus('on', 'Connected');
     onConnected();
   });
   c.on('data', d => onData(d));
-  c.on('close', () => {
+  c.on('close', () => connLost(c));
+  c.on('error', e => console.warn('conn error', e));
+}
+/* heartbeat: notice a dead link quickly (e.g. the other device reloaded or lost signal) */
+let lastRx = 0;
+setInterval(() => {
+  if(!connected || !conn) return;
+  try{ conn.send({hb:1}); }catch(e){}
+  if(Date.now() - lastRx > 9000){ const c = conn; try{ c.close(); }catch(e){} connLost(c); }
+}, 2500);
+function connLost(c){
     if(conn !== c) return;
     conn = null; connected = false; incoming = {};
     for(const el of document.querySelectorAll('.msg[data-in]')) el.remove();
     setStatus('off', (store.partnerName || 'Partner') + ' disconnected – waiting…');
     renderChallenge(true);
     if(store.role === 'b') scheduleDial();
-  });
-  c.on('error', e => console.warn('conn error', e));
 }
 function wakeConnection(){
   if(!peer || peer.destroyed) return startPeer();
@@ -553,7 +562,8 @@ async function sendObj(obj){
   }catch(e){ console.warn(e); return false; }
 }
 function onData(d){
-  if(!d || typeof d !== 'object') return;
+  lastRx = Date.now();
+  if(!d || typeof d !== 'object' || d.hb) return;
   if(d.e) return handleEnv(d.e);
   if(d.mc) return onMediaChunk(d);
   if(d.c){
