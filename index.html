@@ -124,6 +124,45 @@ input[type=range]{width:100%;margin-top:12px;accent-color:var(--accent)}
   background:#000;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:60;max-width:90%;text-align:center;
   opacity:0;transition:opacity .2s;pointer-events:none}
 #toast.show{opacity:1}
+
+/* media messages */
+.bubble.media{padding:4px;background:var(--panel2)!important;color:var(--text)!important}
+.bubble.media audio{display:block;width:240px;max-width:100%;height:40px}
+.bubble.media video{display:block;max-width:100%;max-height:320px;border-radius:12px;background:#000}
+.bubble.media img{display:block;max-width:100%;max-height:300px;border-radius:12px;-webkit-touch-callout:none;user-select:none}
+.bubble.recv{font-style:italic;color:var(--muted);background:transparent!important;border:1px dashed var(--line)}
+
+/* overlays: attach sheet, recorder, ringing */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.7);display:flex;align-items:flex-end;justify-content:center;z-index:40;padding:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.overlay.mid{align-items:center}
+.sheetBox,.recBox{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+.sheetBox button{display:block;width:100%;text-align:left;padding:14px;margin-top:8px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);font-weight:600}
+.sheetBox button.ghost{text-align:center}
+.recTitle{font-weight:700;font-size:18px;text-align:center}
+.recTime{font-size:28px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;margin:10px 0}
+#recPreview,#recPlayback video{display:block;width:100%;max-height:45vh;border-radius:12px;background:#000;object-fit:cover}
+#recPlayback audio{display:block;width:100%}
+.mirror{transform:scaleX(-1)}
+.recBtns{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.recBtns .ghost{width:auto;flex:1;margin:0}
+.recBtn{width:76px;height:76px;flex:none;border-radius:50%;border:5px solid #fff;background:var(--bad);color:#fff;font-size:0}
+.recBtn.on{border-radius:22px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.6}}
+
+/* live call */
+.callOverlay{position:fixed;inset:0;background:#000;z-index:45}
+#remoteVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+#localVid{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));width:28vw;max-width:150px;aspect-ratio:3/4;object-fit:cover;border-radius:12px;border:2px solid rgba(255,255,255,.6);background:#222;z-index:2}
+.callTop{position:absolute;left:0;right:0;top:0;padding:calc(14px + env(safe-area-inset-top)) 14px 30px;background:linear-gradient(rgba(0,0,0,.65),transparent);z-index:1}
+.callTop .nm{font-weight:700;font-size:18px}
+#callStatus.ok{color:var(--good)}#callStatus.warn{color:var(--warn)}
+#callCh{margin-top:8px;background:rgba(0,0,0,.55);display:inline-block;padding:6px 12px;border-radius:10px;max-width:62vw}
+#callTimer{font-size:28px;font-weight:800;font-variant-numeric:tabular-nums;display:block}
+.callBtns{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:14px;padding:30px 10px calc(22px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.7));z-index:2}
+.callBtns button{width:56px;height:56px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:22px}
+.callBtns button.offd{background:#fff;color:#000}
+.callBtns button.end{background:var(--bad)}
+.icon.live{background:var(--bad);border-color:var(--bad)}
 </style>
 </head>
 <body>
@@ -175,13 +214,16 @@ input[type=range]{width:100%;margin-top:12px;accent-color:var(--accent)}
     <div class="who"><span id="dot" class="dot"></span>
       <div style="min-width:0"><div id="partner">Partner</div><div id="status" class="sub">Starting…</div></div>
     </div>
-    <button class="icon" id="lockBtn" aria-label="Lock">🔒</button>
+    <div style="display:flex;gap:8px;flex:none">
+      <button class="icon" id="callBtn" aria-label="Video call">📹</button>
+      <button class="icon" id="lockBtn" aria-label="Lock">🔒</button>
+    </div>
   </header>
   <div id="views">
     <section id="v-chat" class="view">
       <div id="msgs"></div>
       <form id="chatForm" autocomplete="off">
-        <button type="button" id="imgBtn" aria-label="Send image">📷</button>
+        <button type="button" id="imgBtn" aria-label="Send photo, voice or video">＋</button>
         <input id="chatIn" type="text" placeholder="Message" enterkeyhint="send">
         <button type="submit">Send</button>
       </form>
@@ -200,6 +242,64 @@ input[type=range]{width:100%;margin-top:12px;accent-color:var(--accent)}
 </div>
 
 <div id="viewer" hidden><img alt=""></div>
+
+<!-- attach menu -->
+<div id="sheet" class="overlay" hidden>
+  <div class="sheetBox">
+    <button data-k="img">📷 Photo</button>
+    <button data-k="audio">🎤 Voice note</button>
+    <button data-k="video">🎥 Video note</button>
+    <button data-k="x" class="ghost">Cancel</button>
+  </div>
+</div>
+
+<!-- recorder -->
+<div id="rec" class="overlay mid" hidden>
+  <div class="recBox">
+    <div class="recTitle" id="recTitle">Voice note</div>
+    <video id="recPreview" playsinline muted autoplay hidden></video>
+    <div id="recPlayback"></div>
+    <div class="recTime" id="recTime">0:00</div>
+    <div class="recBtns" id="recBtns">
+      <button class="ghost" id="recCancel">Cancel</button>
+      <button class="recBtn" id="recMain" aria-label="Record">●</button>
+      <button class="ghost" id="recFlip">🔄 Flip</button>
+    </div>
+    <div class="btns" id="recAfter" hidden>
+      <button class="ghost" id="recRedo">Re-record</button>
+      <button class="primary" id="recSend">Send</button>
+      <button class="link" id="recCancel2" style="grid-column:span 2">Cancel</button>
+    </div>
+    <p class="sub" style="text-align:center;margin:10px 0 0">Encrypted, sent straight to your partner's device, and deleted from both after 2 hours.</p>
+  </div>
+</div>
+
+<!-- incoming call -->
+<div id="ringing" class="overlay mid" hidden>
+  <div class="recBox centerTxt">
+    <h2 id="ringName">Incoming video call</h2>
+    <p class="sub">Video call</p>
+    <div class="btns"><button class="bad" id="ringDecline">Decline</button><button class="good" id="ringAccept">Accept</button></div>
+  </div>
+</div>
+
+<!-- live call -->
+<div id="call" class="callOverlay" hidden>
+  <video id="remoteVid" playsinline autoplay></video>
+  <video id="localVid" playsinline autoplay muted class="mirror"></video>
+  <div class="callTop">
+    <div class="nm" id="callName"></div>
+    <div id="callStatus" class="sub"></div>
+    <div id="callCh" hidden><span id="callTask" class="sub"></span><b id="callTimer"></b></div>
+  </div>
+  <div class="callBtns">
+    <button id="cMin" aria-label="Minimise">⌄</button>
+    <button id="cMic" aria-label="Mute">🎤</button>
+    <button id="cCam" aria-label="Camera">📷</button>
+    <button id="cFlip" aria-label="Flip camera">🔄</button>
+    <button id="cEnd" class="end" aria-label="End call">✕</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -208,9 +308,12 @@ input[type=range]{width:100%;margin-top:12px;accent-color:var(--accent)}
 const $ = s => document.querySelector(s);
 const enc = new TextEncoder(), dec = new TextDecoder();
 const VAULT = 'duo_vault_v1';
-const IMG_LIFE = 2 * 60 * 60 * 1000;      // images delete after 2 hours
+const MEDIA_LIFE = 2 * 60 * 60 * 1000;    // photos, voice and video notes delete after 2 hours
+const MAX_AUDIO = 5 * 60 * 1000, MAX_VIDEO = 60 * 1000;
+const MEDIA_KINDS = ['img', 'audio', 'video'];
+const KIND_NAME = {img:'Photo', audio:'Voice note', video:'Video note', text:'Message'};
 const LOCK_AFTER = 5 * 60 * 1000;          // auto-lock after 5 min in background
-const CHUNK = 12000;                       // max chars per data-channel message
+const CHUNK = 16000;                       // max chars per data-channel message
 const BPM_MIN = 10, BPM_MAX = 200;
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
@@ -270,7 +373,14 @@ async function saveNow(){
   try{ localStorage.setItem(VAULT, JSON.stringify(await seal(vaultKey, JSON.stringify(store)))); }
   catch(e){ toast('Phone storage is full. Delete some images.'); }
 }
-function wipeEverything(){ localStorage.removeItem(VAULT); localStorage.removeItem(VAULT+'_salt'); location.reload(); }
+function wipeEverything(){
+  localStorage.removeItem(VAULT); localStorage.removeItem(VAULT+'_salt');
+  (async () => {
+    try{ if(dbp) (await dbp).close(); }catch(e){}
+    const r = indexedDB.deleteDatabase('duo_media');
+    r.onsuccess = r.onerror = r.onblocked = () => location.reload();
+  })();
+}
 
 /* ================= screens ================= */
 function show(id){ for(const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id; }
@@ -293,9 +403,10 @@ $('#ulBtn').onclick = doUnlock;
 $('#ulPw').addEventListener('keydown', e => { if(e.key === 'Enter') doUnlock(); });
 $('#resetBtn').onclick = () => { if(confirm('This deletes everything on this phone (messages, images, history and pairing). Continue?')) wipeEverything(); };
 
-function afterUnlock(){
+async function afterUnlock(){
   $('#ulPw').value = ''; $('#cp1').value = ''; $('#cp2').value = '';
-  sweepImages();
+  await mediaTidy();
+  sweepMedia();
   if(!store.code) { $('#suName').value = store.name || ''; show('s-setup'); }
   else startMain();
 }
@@ -381,6 +492,7 @@ function startPeer(){
     else { setStatus('wait', 'Looking for partner…'); dial(); }
   });
   peer.on('connection', c => { if(store.role !== 'a') { c.close(); return; } attach(c); });
+  peer.on('call', onIncomingCall);
   peer.on('disconnected', () => { setTimeout(() => { if(peer && !peer.destroyed && peer.disconnected) try{ peer.reconnect(); }catch(e){} }, 2000); });
   peer.on('error', e => {
     if(e.type === 'unavailable-id'){ setStatus('wait', 'Reconnecting…'); setTimeout(startPeer, 4000); }
@@ -409,7 +521,8 @@ function attach(c){
   c.on('data', d => onData(d));
   c.on('close', () => {
     if(conn !== c) return;
-    conn = null; connected = false;
+    conn = null; connected = false; incoming = {};
+    for(const el of document.querySelectorAll('.msg[data-in]')) el.remove();
     setStatus('off', (store.partnerName || 'Partner') + ' disconnected – waiting…');
     renderChallenge(true);
     if(store.role === 'b') scheduleDial();
@@ -442,6 +555,7 @@ async function sendObj(obj){
 function onData(d){
   if(!d || typeof d !== 'object') return;
   if(d.e) return handleEnv(d.e);
+  if(d.mc) return onMediaChunk(d);
   if(d.c){
     const b = chunks[d.c] || (chunks[d.c] = {n:d.n, got:0, parts:[]});
     if(b.parts[d.i] === undefined){ b.parts[d.i] = d.p; b.got++; }
@@ -459,6 +573,7 @@ async function handleEnv(env){
   route(obj);
 }
 function onConnected(){
+  sentThisConn = new Set();
   sendObj({type:'hello', name:store.name, role:store.role});
   if(store.role === 'b') syncClock();
   flushOutbox();
@@ -487,35 +602,104 @@ function route(o){
     case 'ack': {
       const m = store.messages.find(x => x.id === o.id);
       if(m && m.pending){ m.pending = false; updateMsg(m); }
-      store.outbox = store.outbox.filter(x => !(x.m && x.m.id === o.id)); save();
+      store.outbox = store.outbox.filter(x => !((x.m && x.m.id === o.id) || (x.type === 'media' && x.id === o.id))); save();
       break;
     }
-    case 'del': deleteImage(o.id, false); break;
-    case 'wipe': wipeImages(false); break;
+    case 'media': onMediaMeta(o); break;
+    case 'del': deleteMedia(o.id, false); break;
+    case 'wipe': wipeMedia(false); break;
+    case 'fp': remoteFp = String(o.fp || '').toUpperCase(); securityCheck(); break;
+    case 'call-end':
+      if(incomingCall){ clearInterval(ringIv); try{ incomingCall.close(); }catch(e){} incomingCall = null; $('#ringing').hidden = true; toast('Missed call'); }
+      else if(call) endCall(false, o.reason === 'declined' ? (store.partnerName || 'Partner') + ' declined the call' : 'Call ended');
+      break;
     case 'action': if(store.role === 'a') applyAction('b', o.a, o.p || {}); break;
     case 'state': if(store.role === 'b'){ store.game = o.game; save(); onGameChanged(); } break;
   }
 }
 
 /* outbox: messages wait here until the other phone confirms receipt */
-let flushing = false;
+let flushing = false, sentThisConn = new Set();
 async function flushOutbox(){
   if(flushing || !connected) return; flushing = true;
   try{
     for(const item of [...store.outbox]){
-      const ok = await sendObj(item);
+      if(!connected) break;
+      const key = item.type + ':' + (item.m ? item.m.id : (item.id || ''));
+      if((item.type === 'msg' || item.type === 'media') && sentThisConn.has(key)) continue;
+      let ok;
+      if(item.type === 'media'){
+        const m = store.messages.find(x => x.id === item.id);
+        if(!m || m.deleted){ store.outbox = store.outbox.filter(x => x !== item); continue; }
+        ok = await sendMedia(m);
+      } else ok = await sendObj(item);
       if(!ok) break;
-      if(item.type === 'del' || item.type === 'wipe') store.outbox = store.outbox.filter(x => x !== item);
+      if(item.type === 'msg' || item.type === 'media') sentThisConn.add(key);
+      else store.outbox = store.outbox.filter(x => x !== item);
     }
     save();
   } finally { flushing = false; }
+  if(connected && store.outbox.some(x => !sentThisConn.has(x.type + ':' + (x.m ? x.m.id : (x.id || ''))))) setTimeout(flushOutbox, 200);
+}
+
+/* ================= media storage (IndexedDB, encrypted with the phone password) ================= */
+let dbp = null;
+function db(){
+  return dbp || (dbp = new Promise((res, rej) => {
+    const r = indexedDB.open('duo_media', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('m');
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  }));
+}
+async function idb(mode, fn){
+  const d = await db();
+  return new Promise((res, rej) => {
+    const tx = d.transaction('m', mode), req = fn(tx.objectStore('m'));
+    tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  });
+}
+async function encBytes(key, buf){
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM', iv}, key, buf));
+  const all = new Uint8Array(12 + ct.length); all.set(iv); all.set(ct, 12); return all;
+}
+const decBytes = (key, all) => crypto.subtle.decrypt({name:'AES-GCM', iv:all.subarray(0, 12)}, key, all.subarray(12));
+async function mediaPut(id, buf){ const e = await encBytes(vaultKey, buf); await idb('readwrite', st => st.put(e, id)); }
+async function mediaGet(id){ const e = await idb('readonly', st => st.get(id)); return e ? decBytes(vaultKey, e) : null; }
+const mediaDel = id => idb('readwrite', st => st.delete(id)).catch(() => {});
+const mediaClear = () => idb('readwrite', st => st.clear()).catch(() => {});
+async function mediaTidy(){   // move old-style images into IndexedDB and remove orphans
+  try{
+    for(const m of store.messages){
+      if(m.kind === 'img' && m.data && !m.deleted){ await mediaPut(m.id, unb64(m.data)); m.mime = 'image/jpeg'; }
+      delete m.data;
+    }
+    store.outbox = store.outbox.map(x => (x.type === 'msg' && x.m && x.m.kind !== 'text') ? {type:'media', id:x.m.id} : x);
+    save();
+    const keep = new Set(store.messages.filter(m => MEDIA_KINDS.includes(m.kind) && !m.deleted).map(m => m.id));
+    const keys = await idb('readonly', st => st.getAllKeys());
+    for(const k of keys || []) if(!keep.has(k)) await mediaDel(k);
+  }catch(e){ console.warn(e); }
+}
+const urls = new Map();
+async function mediaUrl(m){
+  if(urls.has(m.id)) return urls.get(m.id);
+  const buf = await mediaGet(m.id); if(!buf) return null;
+  const u = URL.createObjectURL(new Blob([buf], {type: m.mime || ''}));
+  urls.set(m.id, u); return u;
+}
+function dropUrl(id){ const u = urls.get(id); if(u){ URL.revokeObjectURL(u); urls.delete(id); } }
+function safeMime(kind, mime){
+  mime = String(mime || '').split(';')[0].trim().toLowerCase();
+  const want = {img:'image/', audio:'audio/', video:'video/'}[kind];
+  return /^[a-z]+\/[\w.+-]+$/.test(mime) && mime.startsWith(want) ? mime : ({img:'image/jpeg', audio:'audio/mp4', video:'video/mp4'}[kind]);
 }
 
 /* ================= chat ================= */
 function renderChat(){
   const box = $('#msgs'); box.innerHTML = '';
   if(!store.messages.length){
-    box.innerHTML = `<div class="empty">No messages yet.<br>Images you send are encrypted and delete themselves from both phones after 2 hours.</div>`;
+    box.innerHTML = `<div class="empty">No messages yet.<br>Photos, voice notes and video notes are encrypted and delete themselves from both phones after 2 hours.</div>`;
     return;
   }
   for(const m of store.messages) box.appendChild(msgEl(m));
@@ -527,35 +711,42 @@ function msgEl(m){
   d.className = 'msg ' + (mine ? 'me' : 'them'); d.dataset.id = m.id;
   const b = document.createElement('div');
   if(m.kind === 'text'){ b.className = 'bubble'; b.textContent = m.text; }
-  else if(m.deleted){ b.className = 'bubble gone'; b.textContent = m.expired ? 'Image deleted (2-hour limit)' : 'Image deleted'; }
+  else if(m.deleted){ b.className = 'bubble gone'; b.textContent = KIND_NAME[m.kind] + (m.expired ? ' deleted (2-hour limit)' : ' deleted'); }
   else{
-    b.className = 'bubble img';
-    const im = new Image(); im.alt = 'Image'; im.draggable = false;
-    im.src = 'data:image/jpeg;base64,' + m.data;
-    im.oncontextmenu = e => e.preventDefault();
-    im.onclick = () => { $('#viewer img').src = im.src; $('#viewer').hidden = false; };
-    b.appendChild(im);
+    b.className = 'bubble media';
+    let el;
+    if(m.kind === 'img'){
+      el = new Image(); el.alt = 'Photo'; el.draggable = false;
+      el.oncontextmenu = e => e.preventDefault();
+      el.onclick = () => { if(el.src){ $('#viewer img').src = el.src; $('#viewer').hidden = false; } };
+    } else {
+      el = document.createElement(m.kind === 'audio' ? 'audio' : 'video');
+      el.controls = true; el.preload = 'metadata';
+      if(m.kind === 'video'){ el.playsInline = true; el.setAttribute('playsinline', ''); }
+      el.setAttribute('controlsList', 'nodownload');
+      el.oncontextmenu = e => e.preventDefault();
+    }
+    b.appendChild(el);
+    mediaUrl(m).then(u => { if(u) el.src = u; else b.textContent = KIND_NAME[m.kind] + ' unavailable'; }).catch(() => { b.textContent = KIND_NAME[m.kind] + ' unavailable'; });
   }
   d.appendChild(b);
   const meta = document.createElement('div'); meta.className = 'meta';
-  meta.innerHTML = `<span>${fmtTime(m.t)}${mine ? (m.pending ? ' · sending…' : ' · ✓') : ''}</span>`;
-  if(m.kind === 'img' && !m.deleted){
+  const st = mine ? (m.pending ? ` · <span class="prog">${progress[m.id] != null ? 'sending ' + progress[m.id] + '%' : 'sending…'}</span>` : ' · ✓') : '';
+  meta.innerHTML = `<span>${fmtTime(m.t)}${m.dur ? ' · ' + fmtDur(m.dur) : ''}${st}</span>`;
+  if(MEDIA_KINDS.includes(m.kind) && !m.deleted){
     const ex = document.createElement('span'); ex.className = 'exp'; ex.dataset.exp = m.expires; ex.textContent = expText(m.expires);
     const del = document.createElement('button'); del.textContent = 'Delete';
-    del.onclick = () => { if(confirm('Delete this image from both phones?')) deleteImage(m.id, true); };
+    del.onclick = () => { if(confirm('Delete this ' + KIND_NAME[m.kind].toLowerCase() + ' from both phones?')) deleteMedia(m.id, true); };
     meta.append(ex, del);
   }
   d.appendChild(meta);
   return d;
 }
-function updateMsg(m){
-  const old = document.querySelector(`.msg[data-id="${m.id}"]`);
-  if(old) old.replaceWith(msgEl(m));
-}
+function updateMsg(m){ const old = document.querySelector(`.msg[data-id="${m.id}"]`); if(old) old.replaceWith(msgEl(m)); }
 function appendMsg(m){
   const box = $('#msgs');
   if(box.querySelector('.empty')) box.innerHTML = '';
-  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
   box.appendChild(msgEl(m));
   if(nearBottom || m.from === store.role) box.scrollTop = box.scrollHeight;
 }
@@ -568,40 +759,111 @@ $('#chatForm').onsubmit = e => {
   e.preventDefault();
   const text = $('#chatIn').value.trim(); if(!text) return;
   $('#chatIn').value = '';
-  addOutgoing({id:uid(), kind:'text', from:store.role, t:Date.now(), text});
+  const m = {id:uid(), kind:'text', from:store.role, t:Date.now(), text};
+  const wire = {...m}; m.pending = true;
+  store.messages.push(m); store.outbox.push({type:'msg', m:wire});
+  save(); appendMsg(m);
+  if(!connected) toast('Will send when ' + (store.partnerName || 'your partner') + ' connects.');
+  flushOutbox();
 };
-$('#imgBtn').onclick = () => $('#imgFile').click();
+$('#imgBtn').onclick = () => { ensureAudio(); $('#sheet').hidden = false; };
+$('#sheet').onclick = e => {
+  const k = e.target.closest('button') ? e.target.closest('button').dataset.k : 'x';
+  if(e.target.closest('.sheetBox') && !e.target.closest('button')) return;
+  $('#sheet').hidden = true;
+  if(k === 'img') $('#imgFile').click();
+  else if(k === 'audio' || k === 'video') openRecorder(k);
+};
 $('#imgFile').onchange = async e => {
   const f = e.target.files[0]; e.target.value = '';
   if(!f) return;
-  try{
-    toast('Encrypting image…');
-    const data = await compressImage(f);
-    addOutgoing({id:uid(), kind:'img', from:store.role, t:Date.now(), data});
-  }catch(err){ toast("Couldn't read that image."); }
+  try{ addOutgoingMedia('img', 'image/jpeg', await compressImage(f), 0); }
+  catch(err){ toast("Couldn't read that image."); }
 };
-function addOutgoing(m){
-  const wire = {...m};
-  m.pending = true;
-  if(m.kind === 'img') m.expires = Date.now() + IMG_LIFE;
-  store.messages.push(m);
-  store.outbox.push({type:'msg', m:wire});
+async function addOutgoingMedia(kind, mime, buf, dur){
+  const m = {id:uid(), kind, from:store.role, t:Date.now(), mime:safeMime(kind, mime), dur:Math.round(dur || 0), pending:true, expires:Date.now() + MEDIA_LIFE};
+  try{ await mediaPut(m.id, buf); }
+  catch(e){ toast('Not enough space on this phone.'); return; }
+  store.messages.push(m); store.outbox.push({type:'media', id:m.id});
   save(); appendMsg(m);
   if(!connected) toast('Will send when ' + (store.partnerName || 'your partner') + ' connects.');
   flushOutbox();
 }
 function receiveMsg(w){
-  if(!w || !w.id) return;
+  if(!w || !w.id || w.kind !== 'text') return;
   if(!store.messages.some(x => x.id === w.id)){
-    const m = {id:w.id, kind:w.kind === 'img' ? 'img' : 'text', from:other(store.role), t:Number(w.t) || Date.now()};
-    if(m.kind === 'text') m.text = String(w.text || '').slice(0, 5000);
-    else { m.data = String(w.data || ''); m.expires = Date.now() + IMG_LIFE; }
-    store.messages.push(m); save(); appendMsg(m);
-    if(tab !== 'chat') $('#chatBadge').hidden = false;
-    if(document.hidden || tab !== 'chat') { if(navigator.vibrate) navigator.vibrate(60); }
+    const m = {id:w.id, kind:'text', from:other(store.role), t:Number(w.t) || Date.now(), text:String(w.text || '').slice(0, 5000)};
+    store.messages.push(m); save(); appendMsg(m); notifyNew();
   }
   sendObj({type:'ack', id:w.id});
 }
+function notifyNew(){
+  if(tab !== 'chat') $('#chatBadge').hidden = false;
+  if((document.hidden || tab !== 'chat') && navigator.vibrate) navigator.vibrate(60);
+}
+
+/* sending media: encrypted with the shared phrase, then split into small pieces */
+const progress = {};
+function setProg(id, pct){
+  progress[id] = pct;
+  const el = document.querySelector(`.msg[data-id="${id}"] .prog`); if(el) el.textContent = 'sending ' + pct + '%';
+}
+async function sendMedia(m){
+  const buf = await mediaGet(m.id); if(!buf) return false;
+  const s = b64(await encBytes(sessionKey, buf));
+  const n = Math.ceil(s.length / CHUNK), tid = uid();
+  if(!await sendObj({type:'media', tid, m:{id:m.id, kind:m.kind, t:m.t, mime:m.mime, dur:m.dur || 0, n}})) return false;
+  for(let i = 0; i < n; i++){
+    while(conn && conn.dataChannel && conn.dataChannel.bufferedAmount > 1e6) await new Promise(r => setTimeout(r, 25));
+    if(!connected || !conn) return false;
+    conn.send({mc:tid, i, p:s.slice(i*CHUNK, (i+1)*CHUNK)});
+    if(n > 4 && i % 8 === 0) setProg(m.id, Math.round(i / n * 100));
+  }
+  if(n > 4) setProg(m.id, 100);
+  return true;
+}
+/* receiving media */
+let incoming = {};
+const inc = tid => incoming[tid] || (incoming[tid] = {parts:[], got:0, meta:null});
+function onMediaChunk(d){
+  const x = inc(d.mc);
+  if(x.parts[d.i] === undefined){ x.parts[d.i] = d.p; x.got++; }
+  if(x.meta){ showRecv(x); if(x.got === x.meta.n) finishIncoming(d.mc); }
+}
+function onMediaMeta(o){
+  if(!o.m || !o.m.id || !(o.m.n > 0)) return;
+  const x = inc(o.tid); x.meta = o.m;
+  x.skip = store.messages.some(mm => mm.id === o.m.id);
+  showRecv(x);
+  if(x.got === x.meta.n) finishIncoming(o.tid);
+}
+function showRecv(x){
+  if(x.skip || x.meta.n < 5) return;
+  let el = document.querySelector(`.msg[data-in="${x.meta.id}"]`);
+  if(!el){
+    el = document.createElement('div'); el.className = 'msg them'; el.dataset.in = x.meta.id;
+    el.innerHTML = '<div class="bubble recv"></div>';
+    const box = $('#msgs'); if(box.querySelector('.empty')) box.innerHTML = '';
+    box.appendChild(el); box.scrollTop = box.scrollHeight;
+  }
+  el.firstChild.textContent = 'Receiving ' + (KIND_NAME[x.meta.kind] || 'file').toLowerCase() + '… ' + Math.round(x.got / x.meta.n * 100) + '%';
+}
+const removeRecv = id => { const el = document.querySelector(`.msg[data-in="${id}"]`); if(el) el.remove(); };
+async function finishIncoming(tid){
+  const x = incoming[tid]; if(!x) return; delete incoming[tid];
+  const meta = x.meta;
+  if(x.skip || store.messages.some(mm => mm.id === meta.id)){ removeRecv(meta.id); sendObj({type:'ack', id:meta.id}); return; }
+  try{
+    const kind = MEDIA_KINDS.includes(meta.kind) ? meta.kind : 'img';
+    const buf = await decBytes(sessionKey, unb64(x.parts.join('')));
+    const m = {id:String(meta.id), kind, from:other(store.role), t:Number(meta.t) || Date.now(), mime:safeMime(kind, meta.mime),
+      dur:Math.max(0, Number(meta.dur) || 0), expires:Date.now() + MEDIA_LIFE};
+    await mediaPut(m.id, buf);
+    store.messages.push(m); save(); removeRecv(m.id); appendMsg(m); notifyNew();
+    sendObj({type:'ack', id:m.id});
+  }catch(e){ console.warn(e); removeRecv(meta.id); toast("Couldn't save a file – the phone may be out of space."); }
+}
+
 async function compressImage(file){
   const url = URL.createObjectURL(file);
   try{
@@ -610,34 +872,264 @@ async function compressImage(file){
     const s = Math.min(1, max / Math.max(w, h)); w = Math.round(w*s); h = Math.round(h*s);
     const c = document.createElement('canvas'); c.width = w; c.height = h;
     const ctx = c.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); ctx.drawImage(img, 0, 0, w, h);
-    return c.toDataURL('image/jpeg', 0.75).split(',')[1];   // re-encoding also strips location/EXIF data
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.75));   // re-encoding strips location/EXIF data
+    return blob.arrayBuffer();
   } finally { URL.revokeObjectURL(url); }
 }
-function scrubImage(m, expired){
+function scrubMedia(m, expired){
   m.deleted = true; m.expired = !!expired; delete m.data;
-  store.outbox = store.outbox.filter(x => !(x.m && x.m.id === m.id));
+  mediaDel(m.id); dropUrl(m.id);
+  store.outbox = store.outbox.filter(x => x.id !== m.id);
 }
-function deleteImage(id, tellPartner){
+function deleteMedia(id, tellPartner){
   const m = store.messages.find(x => x.id === id);
-  if(m && m.kind === 'img' && !m.deleted){ scrubImage(m, false); updateMsg(m); }
+  if(m && MEDIA_KINDS.includes(m.kind) && !m.deleted){ scrubMedia(m, false); updateMsg(m); }
   if(tellPartner){ store.outbox.push({type:'del', id}); flushOutbox(); }
   save();
 }
-function wipeImages(tellPartner){
-  for(const m of store.messages) if(m.kind === 'img' && !m.deleted) scrubImage(m, false);
+function wipeMedia(tellPartner){
+  for(const m of store.messages) if(MEDIA_KINDS.includes(m.kind) && !m.deleted) scrubMedia(m, false);
+  mediaClear();
   if(tellPartner){ store.outbox.push({type:'wipe'}); flushOutbox(); }
   save(); renderChat();
 }
-function sweepImages(){
+function sweepMedia(){
   if(!store) return;
   let changed = false;
-  for(const m of store.messages) if(m.kind === 'img' && !m.deleted && m.expires <= Date.now()){ scrubImage(m, true); changed = true; updateMsg(m); }
+  for(const m of store.messages) if(MEDIA_KINDS.includes(m.kind) && !m.deleted && m.expires <= Date.now()){ scrubMedia(m, true); changed = true; updateMsg(m); }
   if(changed) save();
   for(const el of document.querySelectorAll('.exp')) el.textContent = expText(+el.dataset.exp);
 }
-setInterval(sweepImages, 20000);
-$('#viewer').onclick = () => { $('#viewer').hidden = true; $('#viewer img').src = ''; };
+setInterval(sweepMedia, 20000);
+$('#viewer').onclick = () => { $('#viewer').hidden = true; $('#viewer img').removeAttribute('src'); };
 $('#viewer').oncontextmenu = e => e.preventDefault();
+
+/* ================= voice & video note recorder ================= */
+const rec = {kind:null, stream:null, mr:null, chunks:[], blob:null, url:null, start:0, dur:0, timer:null, facing:'user', mime:''};
+const stopStream = s => { if(s) s.getTracks().forEach(t => t.stop()); };
+function pickMime(kind){
+  const list = kind === 'audio'
+    ? ['audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus']
+    : ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,mp4a', 'video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  for(const t of list) if(MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) return t;
+  return '';
+}
+async function openRecorder(kind){
+  if(!window.MediaRecorder || !navigator.mediaDevices) return toast("Recording isn't supported in this browser.");
+  if(call) return toast("You can't record during a call.");
+  rec.kind = kind; rec.facing = 'user';
+  $('#recTitle').textContent = kind === 'audio' ? 'Voice note' : 'Video note';
+  resetRecUI(); $('#rec').hidden = false;
+  try{ await recGetStream(); }
+  catch(e){ closeRecorder(); toast('Allow microphone' + (kind === 'video' ? ' and camera' : '') + ' access to record.'); }
+}
+async function recGetStream(){
+  stopStream(rec.stream); rec.stream = null;
+  rec.stream = await navigator.mediaDevices.getUserMedia(rec.kind === 'audio' ? {audio:true}
+    : {audio:true, video:{facingMode:rec.facing, width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24, max:30}}});
+  if(rec.kind === 'video'){
+    const v = $('#recPreview'); v.srcObject = rec.stream; v.classList.toggle('mirror', rec.facing === 'user'); v.play().catch(() => {});
+  }
+}
+function resetRecUI(){
+  if(rec.url){ URL.revokeObjectURL(rec.url); rec.url = null; }
+  rec.blob = null; rec.chunks = [];
+  $('#recPlayback').innerHTML = '';
+  $('#recTime').textContent = '0:00 / ' + (rec.kind === 'audio' ? '5:00' : '1:00');
+  $('#recBtns').hidden = false; $('#recAfter').hidden = true;
+  $('#recMain').classList.remove('on');
+  $('#recFlip').style.visibility = rec.kind === 'video' ? 'visible' : 'hidden';
+  $('#recPreview').hidden = rec.kind !== 'video';
+}
+$('#recMain').onclick = () => (rec.mr && rec.mr.state === 'recording') ? recStop() : recStart();
+function recStart(){
+  if(!rec.stream) return;
+  const mime = pickMime(rec.kind), opts = {audioBitsPerSecond:64000};
+  if(mime) opts.mimeType = mime;
+  if(rec.kind === 'video') opts.videoBitsPerSecond = 900000;   // about 7 MB a minute
+  try{ rec.mr = new MediaRecorder(rec.stream, opts); } catch(e){ rec.mr = new MediaRecorder(rec.stream); }
+  rec.chunks = [];
+  rec.mr.ondataavailable = e => { if(e.data && e.data.size) rec.chunks.push(e.data); };
+  rec.mr.onstop = recDone;
+  rec.mr.start(1000);
+  rec.start = Date.now();
+  $('#recMain').classList.add('on'); $('#recFlip').style.visibility = 'hidden';
+  const max = rec.kind === 'audio' ? MAX_AUDIO : MAX_VIDEO;
+  rec.timer = setInterval(() => {
+    const el = Date.now() - rec.start;
+    $('#recTime').textContent = fmtDur(el).replace(/^0/, '') + ' / ' + fmtDur(max).replace(/^0/, '');
+    if(el >= max) recStop();
+  }, 200);
+}
+function recStop(){
+  clearInterval(rec.timer); rec.dur = Date.now() - rec.start;
+  if(rec.mr && rec.mr.state !== 'inactive') rec.mr.stop();
+}
+function recDone(){
+  const type = rec.mr.mimeType || pickMime(rec.kind) || (rec.kind === 'audio' ? 'audio/webm' : 'video/webm');
+  rec.mime = type.split(';')[0];
+  rec.blob = new Blob(rec.chunks, {type:rec.mime});
+  rec.url = URL.createObjectURL(rec.blob);
+  const el = document.createElement(rec.kind === 'audio' ? 'audio' : 'video');
+  el.controls = true; el.src = rec.url;
+  if(rec.kind === 'video'){ el.playsInline = true; el.setAttribute('playsinline', ''); }
+  $('#recPlayback').appendChild(el);
+  $('#recPreview').hidden = true;
+  $('#recBtns').hidden = true; $('#recAfter').hidden = false;
+  $('#recTime').textContent = fmtDur(rec.dur).replace(/^0/, '') + ' · ' + (rec.blob.size / 1048576).toFixed(1) + ' MB';
+}
+$('#recRedo').onclick = () => { resetRecUI(); };
+$('#recSend').onclick = async () => {
+  if(!rec.blob) return;
+  const buf = await rec.blob.arrayBuffer(), k = rec.kind, mime = rec.mime, dur = rec.dur;
+  closeRecorder();
+  addOutgoingMedia(k, mime, buf, dur);
+};
+$('#recCancel').onclick = $('#recCancel2').onclick = () => closeRecorder();
+$('#recFlip').onclick = async () => {
+  rec.facing = rec.facing === 'user' ? 'environment' : 'user';
+  try{ await recGetStream(); } catch(e){ toast("Couldn't switch camera."); }
+};
+function closeRecorder(){
+  clearInterval(rec.timer);
+  if(rec.mr && rec.mr.state !== 'inactive'){ rec.mr.onstop = null; rec.mr.stop(); }
+  rec.mr = null; stopStream(rec.stream); rec.stream = null;
+  if(rec.url) URL.revokeObjectURL(rec.url); rec.url = null; rec.blob = null; rec.chunks = [];
+  $('#recPlayback').innerHTML = ''; $('#recPreview').srcObject = null;
+  $('#rec').hidden = true;
+}
+
+/* ================= live video call ================= */
+let call = null, incomingCall = null, localStream = null, callFacing = 'user';
+let remoteFp = null, fpSent = false, verified = false, callPoll = null, ringIv = null, callStarted = 0;
+const fpOf = sdp => { const m = /a=fingerprint:(\S+)\s+(\S+)/i.exec(sdp || ''); return m ? (m[1] + ' ' + m[2]).toUpperCase() : null; };
+const camConstraints = f => ({audio:{echoCancellation:true, noiseSuppression:true},
+  video:{facingMode:f, width:{ideal:640}, height:{ideal:480}, frameRate:{ideal:24, max:30}}});
+$('#callBtn').onclick = () => {
+  if(call){ $('#call').hidden = false; return; }
+  startCall();
+};
+async function startCall(){
+  if(!connected) return toast('Not connected to ' + (store.partnerName || 'your partner') + '.');
+  if(call || incomingCall) return;
+  ensureAudio();
+  try{ localStream = await navigator.mediaDevices.getUserMedia(camConstraints('user')); }
+  catch(e){ return toast('Allow camera and microphone access to call.'); }
+  callFacing = 'user';
+  call = peer.call(idFor(other(store.role)), localStream);
+  if(!call){ stopStream(localStream); localStream = null; return toast("Couldn't start the call."); }
+  showCallUI('Calling…');
+  wireCall(call);
+}
+function onIncomingCall(c){
+  if(c.peer !== idFor(other(store.role)) || call || incomingCall){ try{ c.close(); }catch(e){} return; }
+  incomingCall = c;
+  $('#ringName').textContent = (store.partnerName || 'Your partner') + ' is calling';
+  $('#ringing').hidden = false;
+  if(navigator.vibrate) navigator.vibrate([300, 200, 300, 200, 300]);
+  clearInterval(ringIv);
+  const ring = () => { if(actx){ const t = Date.now() + 30; tone(t, 880, 0.25, 0.4); tone(t + 300, 660, 0.35, 0.4); } };
+  ring(); ringIv = setInterval(ring, 1800);
+}
+$('#ringAccept').onclick = async () => {
+  clearInterval(ringIv); ensureAudio();
+  const c = incomingCall; if(!c) { $('#ringing').hidden = true; return; }
+  try{ localStream = await navigator.mediaDevices.getUserMedia(camConstraints('user')); }
+  catch(e){ toast('Allow camera and microphone access to answer.'); declineCall(); return; }
+  callFacing = 'user';
+  $('#ringing').hidden = true; incomingCall = null; call = c;
+  call.answer(localStream);
+  showCallUI('Connecting…');
+  wireCall(call);
+};
+$('#ringDecline').onclick = () => declineCall();
+function declineCall(){
+  clearInterval(ringIv); $('#ringing').hidden = true;
+  if(incomingCall){ try{ incomingCall.close(); }catch(e){} incomingCall = null; }
+  sendObj({type:'call-end', reason:'declined'});
+}
+function showCallUI(status){
+  $('#callName').textContent = store.partnerName || 'Partner';
+  setCallStatus(status, '');
+  const lv = $('#localVid'); lv.srcObject = localStream; lv.classList.add('mirror'); lv.play().catch(() => {});
+  $('#remoteVid').srcObject = null;
+  $('#cMic').classList.remove('offd'); $('#cCam').classList.remove('offd');
+  $('#call').hidden = false; $('#callBtn').classList.add('live');
+  remoteFp = null; fpSent = false; verified = false; callStarted = Date.now();
+  clearInterval(callPoll); callPoll = setInterval(securityCheck, 300);
+}
+function setCallStatus(t, cls){ const s = $('#callStatus'); s.textContent = t; s.className = 'sub ' + (cls || ''); }
+function wireCall(c){
+  c.on('stream', rs => {
+    if(call !== c) return;
+    const rv = $('#remoteVid'); rv.srcObject = rs; rv.play().catch(() => {});
+    if(!verified) setCallStatus('Checking security…', '');
+  });
+  c.on('close', () => { if(call === c) endCall(false, 'Call ended'); });
+  c.on('error', () => { if(call === c) endCall(false, 'Call failed'); });
+}
+/* Prove the call's encryption keys belong to the person who knows the secret phrase,
+   by swapping fingerprints over the phrase-encrypted chat connection. */
+function securityCheck(){
+  if(!call){ clearInterval(callPoll); return; }
+  const pc = call.peerConnection;
+  if(pc && !fpSent && pc.localDescription && fpOf(pc.localDescription.sdp)){
+    fpSent = true; sendObj({type:'fp', fp:fpOf(pc.localDescription.sdp)});
+  }
+  if(!verified && remoteFp && pc && pc.remoteDescription && fpOf(pc.remoteDescription.sdp)){
+    if(fpOf(pc.remoteDescription.sdp) === remoteFp){ verified = true; setCallStatus('🔒 Verified with your secret phrase', 'ok'); }
+    else { endCall(true, 'Security check failed – call ended'); return; }
+  }
+  if(!verified && Date.now() - callStarted > 20000) setCallStatus('⚠ Not verified – check you are both connected', 'warn');
+}
+function endCall(tell, msg){
+  clearInterval(callPoll); clearInterval(ringIv);
+  if(tell) sendObj({type:'call-end'});
+  const c = call; call = null;
+  if(c){ try{ c.close(); }catch(e){} }
+  if(incomingCall){ try{ incomingCall.close(); }catch(e){} incomingCall = null; }
+  stopStream(localStream); localStream = null;
+  $('#localVid').srcObject = null; $('#remoteVid').srcObject = null;
+  $('#call').hidden = true; $('#ringing').hidden = true; $('#callBtn').classList.remove('live');
+  verified = false; remoteFp = null;
+  if(msg) toast(msg);
+}
+$('#cEnd').onclick = () => endCall(true, 'Call ended');
+$('#cMin').onclick = () => { $('#call').hidden = true; toast('Call still running – tap 📹 to return.'); };
+$('#cMic').onclick = () => {
+  if(!localStream) return; const t = localStream.getAudioTracks()[0]; if(!t) return;
+  t.enabled = !t.enabled; $('#cMic').classList.toggle('offd', !t.enabled);
+};
+$('#cCam').onclick = () => {
+  if(!localStream) return; const t = localStream.getVideoTracks()[0]; if(!t) return;
+  t.enabled = !t.enabled; $('#cCam').classList.toggle('offd', !t.enabled);
+};
+$('#cFlip').onclick = async () => {
+  if(!call || !localStream) return;
+  const old = localStream.getVideoTracks()[0], wasOn = old ? old.enabled : true;
+  const next = callFacing === 'user' ? 'environment' : 'user';
+  try{
+    if(old){ old.stop(); localStream.removeTrack(old); }
+    const s = await navigator.mediaDevices.getUserMedia({video:camConstraints(next).video});
+    const nt = s.getVideoTracks()[0]; nt.enabled = wasOn;
+    localStream.addTrack(nt);
+    const sender = call.peerConnection.getSenders().find(x => x.track === null || (x.track && x.track.kind === 'video'));
+    if(sender) await sender.replaceTrack(nt);
+    callFacing = next;
+    const lv = $('#localVid'); lv.srcObject = localStream; lv.classList.toggle('mirror', next === 'user'); lv.play().catch(() => {});
+  }catch(e){ toast("Couldn't switch camera."); }
+};
+function updateCallTimer(){
+  if(!call || $('#call').hidden) return;
+  const ch = store && store.game.challenge, box = $('#callCh');
+  if(!ch || !['running','paused'].includes(ch.status)){ box.hidden = true; return; }
+  box.hidden = false;
+  $('#callTask').textContent = ch.task.length > 40 ? ch.task.slice(0, 40) + '…' : ch.task;
+  let t;
+  if(ch.status === 'paused') t = fmtDur(ch.remaining) + ' (paused)';
+  else { const now = Date.now(), s = toLocal(ch.startAt), e = toLocal(ch.endAt); t = now < s ? 'Starting in ' + Math.ceil((s - now) / 1000) : fmtDur(e - now); }
+  $('#callTimer').textContent = t;
+}
 
 /* ================= challenge game (host phone is the referee) ================= */
 const doerOf = ch => other(ch.by);
@@ -868,7 +1360,7 @@ function updateTimer(){
   el.classList.toggle('soon', left <= 10000);
   sub.textContent = left <= 0 ? "Time's up" : 'Go!';
 }
-(function loop(){ updateTimer(); manageWake(); requestAnimationFrame(loop); })();
+(function loop(){ updateTimer(); updateCallTimer(); manageWake(); requestAnimationFrame(loop); })();
 
 /* ================= audio: metronome & cues ================= */
 let actx = null;
@@ -942,7 +1434,7 @@ let wakeLock = null, wantWake = false;
 function manageWake(){
   if(!store || !('wakeLock' in navigator)) return;
   const ch = store.game.challenge;
-  const want = !!ch && ['running','paused'].includes(ch.status) && !document.hidden;
+  const want = (!!call || (!!ch && ['running','paused'].includes(ch.status))) && !document.hidden;
   if(want && (!wakeLock || wantWake === null)){
     wantWake = true;
     navigator.wakeLock.request('screen').then(l => { wakeLock = l; l.addEventListener('release', () => { wakeLock = null; }); }).catch(() => {});
@@ -976,7 +1468,7 @@ function renderHistory(){
 /* ================= settings ================= */
 function renderSettings(){
   if(!store) return;
-  const imgs = store.messages.filter(m => m.kind === 'img' && !m.deleted).length;
+  const imgs = store.messages.filter(m => MEDIA_KINDS.includes(m.kind) && !m.deleted).length;
   $('#setBox').innerHTML = `
     <div class="card"><h2>Pairing</h2>
       <p class="sub">Code (share with your partner):</p><div class="code">${esc(store.code)}</div>
@@ -984,24 +1476,24 @@ function renderSettings(){
       <dt>This phone</dt><dd>${store.role === 'a' ? 'Created the code' : 'Joined with the code'}</dd></dl>
       <p class="sub">Your partner opens the app, taps “or enter their code”, and types this code with the same secret phrase.</p>
     </div>
-    <div class="card"><h2>Images</h2>
-      <p class="sub">${imgs} image${imgs === 1 ? '' : 's'} on this phone. Images are only ever stored on your two phones, encrypted, and delete themselves after 2 hours.</p>
-      <button class="danger" id="wipeImgs">Delete all images from both phones</button>
+    <div class="card"><h2>Photos, voice &amp; video</h2>
+      <p class="sub">${imgs} item${imgs === 1 ? '' : 's'} on this phone. They're only ever stored on your two phones, encrypted, and delete themselves after 2 hours. Live calls are never recorded or stored.</p>
+      <button class="danger" id="wipeImgs">Delete all photos, voice &amp; video from both phones</button>
     </div>
     <div class="card"><h2>This phone</h2>
       <button class="ghost" id="clearChat">Clear chat history on this phone</button>
       <button class="ghost" id="lockNow">Lock now</button>
       <button class="danger" id="unpair">Unpair (keep password, start over)</button>
       <button class="danger" id="resetAll">Reset app (delete everything)</button>
-      <p class="sub" style="margin-top:12px">Tip: add this page to your home screen so it opens like an app. On iPhone, sound plays even with the silent switch on only if your volume is up. Turn the silent switch off if you can't hear the click.</p>
+      <p class="sub" style="margin-top:12px">Tip: add this page to your home screen so it opens like an app. On iPhone, turn the silent switch off if you can't hear the click.</p>
     </div>`;
-  $('#wipeImgs').onclick = () => { if(confirm('Delete every image from both phones?')) { wipeImages(true); renderSettings(); toast('Images deleted.'); } };
-  $('#clearChat').onclick = () => { if(confirm('Clear all messages and images on this phone?')){ store.messages = []; store.outbox = store.outbox.filter(x => x.type !== 'msg'); save(); renderChat(); renderSettings(); } };
+  $('#wipeImgs').onclick = () => { if(confirm('Delete every photo, voice note and video note from both phones?')) { wipeMedia(true); renderSettings(); toast('Deleted.'); } };
+  $('#clearChat').onclick = () => { if(confirm('Clear all messages and media on this phone?')){ store.messages = []; store.outbox = store.outbox.filter(x => x.type === 'del' || x.type === 'wipe'); mediaClear(); for(const k of [...urls.keys()]) dropUrl(k); save(); renderChat(); renderSettings(); } };
   $('#lockNow').onclick = () => location.reload();
   $('#unpair').onclick = async () => {
     if(!confirm('Unpair? This clears the pairing, chat and challenge history on this phone.')) return;
     Object.assign(store, {code:'', role:'', partnerName:'', phrase:'', messages:[], outbox:[], game:newGame()});
-    await saveNow(); location.reload();
+    await mediaClear(); await saveNow(); location.reload();
   };
   $('#resetAll').onclick = () => { if(confirm('Delete everything on this phone, including your password?')) wipeEverything(); };
 }
